@@ -1,0 +1,102 @@
+#Requires -RunAsAdministrator
+<#
+.SYNOPSIS
+    Membuat semua VM level-1 (L1) di laptop sesuai docs/ip-plan.md.
+
+.DESCRIPTION
+    - VM Windows: differencing disk dari Golden Image (read-only).
+    - VM Alpine (RTR-01): disk kosong 4 GB + ISO Alpine, Secure Boot dimatikan.
+    - Host Hyper-V (HV-NODE-01/02, HV-DRC-01): RAM static, nested virtualization,
+      MAC spoofing, 2 NIC bernama Uplink-1 dan Uplink-2 (device naming aktif).
+    VM tidak dinyalakan otomatis.
+
+.NOTES
+    Jalankan di: laptop (L0). Jalankan 01-New-LabSwitches.ps1 dulu.
+    VM-APP-01 TIDAK dibuat di sini: ia VM nested di dalam cluster (lihat scripts/04-cluster).
+#>
+param(
+    [Parameter(Mandatory)] [string]$GoldenVhdPath,   # Golden Image read-only
+    [Parameter(Mandatory)] [string]$AlpineIsoPath,   # alpine-virt-x.y.z-x86_64.iso
+    [string]$LabPath = 'D:\HyperV-Lab'               # tempat VM & disk disimpan
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Spesifikasi dari Comprehensive list. RamMode: Static | Dynamic.
+$vms = @(
+    @{ Name='RTR-01';     Os='Alpine';  Cpu=1; Ram=256MB; RamMode='Static';  Nics=@(@{Name='SiteA';    Switch='vSW-SiteA'}, @{Name='SiteB';    Switch='vSW-SiteB'}) }
+    @{ Name='DC-01';      Os='Windows'; Cpu=2; Ram=2GB;   RamMode='Dynamic'; Nics=@(@{Name='SiteA';    Switch='vSW-SiteA'}); DataDisks=@(@{Name='iSCSI'; Size=60GB}) }
+    @{ Name='HV-NODE-01'; Os='Windows'; Cpu=4; Ram=3GB;   RamMode='Static';  Nics=@(@{Name='Uplink-1'; Switch='vSW-SiteA'}, @{Name='Uplink-2'; Switch='vSW-SiteA'}); Nested=$true }
+    @{ Name='HV-NODE-02'; Os='Windows'; Cpu=4; Ram=3GB;   RamMode='Static';  Nics=@(@{Name='Uplink-1'; Switch='vSW-SiteA'}, @{Name='Uplink-2'; Switch='vSW-SiteA'}); Nested=$true }
+    @{ Name='DC-02';      Os='Windows'; Cpu=1; Ram=2GB;   RamMode='Dynamic'; Nics=@(@{Name='SiteB';    Switch='vSW-SiteB'}) }
+    @{ Name='HV-DRC-01';  Os='Windows'; Cpu=4; Ram=3GB;   RamMode='Static';  Nics=@(@{Name='Uplink-1'; Switch='vSW-SiteB'}, @{Name='Uplink-2'; Switch='vSW-SiteB'}); Nested=$true; DataDisks=@(@{Name='Replica'; Size=40GB}) }
+    # SCVMM: dynamic, mulai 4 GB, maks 8 GB. Di laptop 64 GB naikkan $SCVMMMaxRam ke 12-16 GB.
+    @{ Name='SCVMM-01';   Os='Windows'; Cpu=4; Ram=4GB;   RamMode='Dynamic'; MaxRam=8GB; Nics=@(@{Name='SiteB'; Switch='vSW-SiteB'}); OsDiskSize=60GB }
+)
+
+if (-not (Get-Item $GoldenVhdPath).IsReadOnly) {
+    Write-Warning 'Golden Image belum read-only. Jalankan 00-Prepare-GoldenImage.ps1 dulu.'
+}
+
+foreach ($vm in $vms) {
+    $name = $vm.Name
+    if (Get-VM -Name $name -ErrorAction SilentlyContinue) {
+        Write-Host "$name sudah ada, dilewati." -ForegroundColor Yellow
+        continue
+    }
+
+    $vmDir = Join-Path $LabPath $name
+    New-Item -ItemType Directory -Path $vmDir -Force | Out-Null
+    $osDisk = Join-Path $vmDir "$name-OS.vhdx"
+
+    if ($vm.Os -eq 'Windows') {
+        New-VHD -Path $osDisk -ParentPath $GoldenVhdPath -Differencing | Out-Null
+        if ($vm.OsDiskSize) {
+            # Perbesar differencing disk (mis. SCVMM 60 GB). Perluas partisi C: di dalam VM setelahnya.
+            Resize-VHD -Path $osDisk -SizeBytes $vm.OsDiskSize
+        }
+    } else {
+        New-VHD -Path $osDisk -SizeBytes 4GB -Dynamic | Out-Null
+    }
+
+    New-VM -Name $name -Generation 2 -MemoryStartupBytes $vm.Ram -VHDPath $osDisk -Path $LabPath -NoNetwork | Out-Null
+    Set-VMProcessor -VMName $name -Count $vm.Cpu
+    Set-VM -VMName $name -AutomaticCheckpointsEnabled $false
+
+    if ($vm.RamMode -eq 'Static') {
+        Set-VMMemory -VMName $name -DynamicMemoryEnabled $false
+    } else {
+        $max = if ($vm.MaxRam) { $vm.MaxRam } else { $vm.Ram }
+        Set-VMMemory -VMName $name -DynamicMemoryEnabled $true -MinimumBytes 512MB -StartupBytes $vm.Ram -MaximumBytes $max
+    }
+
+    foreach ($nic in $vm.Nics) {
+        Add-VMNetworkAdapter -VMName $name -Name $nic.Name -SwitchName $nic.Switch
+        # Device naming: nama adapter (mis. Uplink-1) terlihat dari dalam guest.
+        Set-VMNetworkAdapter -VMName $name -Name $nic.Name -DeviceNaming On
+    }
+
+    foreach ($d in $vm.DataDisks) {
+        $dataPath = Join-Path $vmDir "$name-$($d.Name).vhdx"
+        New-VHD -Path $dataPath -SizeBytes $d.Size -Dynamic | Out-Null
+        Add-VMHardDiskDrive -VMName $name -Path $dataPath
+    }
+
+    if ($vm.Os -eq 'Alpine') {
+        Set-VMFirmware -VMName $name -EnableSecureBoot Off
+        Add-VMDvdDrive -VMName $name -Path $AlpineIsoPath
+        $dvd = Get-VMDvdDrive -VMName $name
+        Set-VMFirmware -VMName $name -FirstBootDevice $dvd
+    }
+
+    if ($vm.Nested) {
+        # Wajib saat VM mati: nested virtualization + MAC spoofing (untuk VM nested & SET).
+        Set-VMProcessor -VMName $name -ExposeVirtualizationExtensions $true
+        Get-VMNetworkAdapter -VMName $name | Set-VMNetworkAdapter -MacAddressSpoofing On
+    }
+
+    Write-Host "$name dibuat." -ForegroundColor Green
+}
+
+Get-VM -Name $vms.Name | Format-Table Name, State, ProcessorCount,
+    @{n='RAM (MB)'; e={ $_.MemoryStartup / 1MB }}, DynamicMemoryEnabled
