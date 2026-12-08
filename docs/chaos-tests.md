@@ -6,8 +6,12 @@ Keempat uji ini adalah klimaks video. Jalankan berurutan, dan lakukan gladi resi
 |---|---|---|---|---|
 | 1 | SET Teaming HA | Laptop: `Test1-SET-Teaming.ps1` | DC-01: `ping -t 10.10.10.21` | Koneksi tetap hidup lewat Uplink-2. Wajar 1–2 ping hilang saat link-state terdeteksi. |
 | 2 | Live Migration | HV-NODE-01/02: `Test2-Live-Migration.ps1` | DC-01: `ping -t 10.10.10.100` + browser | VM-APP-01 pindah node tanpa downtime. |
-| 3 | Node Hard Crash | Laptop: `Test3-Node-Hard-Crash.ps1 -OwnerNode <node>` | Failover Cluster Manager / SCVMM | Heartbeat hilang → VM-APP-01 **restart** otomatis di node lain (ping putus selama boot). |
+| 3 | Node Hard Crash | Laptop: `Test3-Node-Hard-Crash.ps1 -OwnerNode HV-NODE-02` (pemilik VM setelah Uji 2; cek dulu dengan `Get-ClusterGroup VM-APP-01`) | Failover Cluster Manager / SCVMM | Heartbeat hilang → VM-APP-01 **restart** otomatis di node lain (ping putus selama boot). |
 | 4 | Site A Disaster | Laptop: `-Step Isolate`, lalu HV-DRC-01: `-Step Failover` | SCVMM-01 / DC-02: `ping 10.20.20.100` | Site A gelap, Site B tetap hidup, VM-APP-01 boot di HV-DRC-01 dengan IP 10.20.20.100. |
+
+> **Urutan penting:** Uji 2 memindahkan VM-APP-01 ke HV-NODE-02. Di Uji 3, matikan node yang
+> SEDANG menjalankan VM (biasanya HV-NODE-02). Jika node yang salah dimatikan, cluster tidak perlu
+> melakukan failover dan uji terlihat "tidak terjadi apa-apa".
 
 ## Kenapa hasilnya berbeda (bahan penjelasan)
 
