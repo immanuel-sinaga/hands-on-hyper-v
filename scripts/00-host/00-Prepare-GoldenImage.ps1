@@ -5,7 +5,9 @@
 
 .DESCRIPTION
     Alur Golden Image:
-      1. Buat VM referensi Gen 2, instal Windows Server 2025 Evaluation (Desktop Experience).
+      1. Buat VM referensi Gen 2 dengan disk VHDX 40 GB (BUKAN default 127 GB), lalu instal
+         Windows Server 2025 Evaluation (Desktop Experience). Semua VM Windows mewarisi ukuran ini
+         ("40 GB Diff" di docs/ip-plan.md); SCVMM-01 diperbesar ke 60 GB oleh 02-New-LabVMs.ps1.
       2. (Opsional, lab offline) Matikan real-time protection Defender agar tidak ada lonjakan RAM
          di node 3 GB saat Live Migration/failover.
       3. Di DALAM VM referensi, jalankan:

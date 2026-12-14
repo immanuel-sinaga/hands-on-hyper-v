@@ -51,8 +51,10 @@ foreach ($vm in $vms) {
 
     if ($vm.Os -eq 'Windows') {
         New-VHD -Path $osDisk -ParentPath $GoldenVhdPath -Differencing | Out-Null
-        if ($vm.OsDiskSize) {
-            # Perbesar differencing disk (mis. SCVMM 60 GB). Perluas partisi C: di dalam VM setelahnya.
+        # Perbesar differencing disk (mis. SCVMM 60 GB) HANYA jika lebih besar dari ukuran Golden Image.
+        # Resize-VHD gagal jika diminta mengecilkan disk di bawah MinimumSize (mis. Golden Image 127 GB).
+        # Setelah diperbesar, perluas partisi C: di dalam VM.
+        if ($vm.OsDiskSize -and (Get-VHD -Path $osDisk).Size -lt $vm.OsDiskSize) {
             Resize-VHD -Path $osDisk -SizeBytes $vm.OsDiskSize
         }
     } else {

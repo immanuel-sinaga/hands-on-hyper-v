@@ -27,24 +27,27 @@ echo 'VM-APP-01' > /etc/hostname
 hostname VM-APP-01
 rc-service networking restart
 
-# --- Paket (hvtools ada di repo community) ---
+# --- Paket (hvtools ada di repo main; init script-nya di hvtools-openrc) ---
 # Saat NAT sementara aktif, pakai DNS publik dulu; dikembalikan ke DC di akhir.
 echo 'nameserver 1.1.1.1' > /etc/resolv.conf
 sed -i 's|^#\(.*/community\)$|\1|' /etc/apk/repositories
 apk update
-apk add hvtools busybox-extras
+apk add hvtools hvtools-openrc busybox-extras
 
 for svc in hv_kvp_daemon hv_vss_daemon hv_fcopy_daemon; do
     rc-update add "$svc" default
 done
 
 # --- hv_set_ifconfig ---
-# hv_kvp_daemon mencari skrip ini di folder yang ditentukan saat build.
-# Cek lokasinya:  strings "$(command -v hv_kvp_daemon)" | grep -i -e libexec -e hv_set_ifconfig
+# hv_kvp_daemon memanggil skrip ini dari folder yang ditanam saat build (KVP_SCRIPTS_PATH).
+# Path lengkapnya tersimpan sebagai string di binary, jadi dibaca langsung dari sana.
+if [ -z "${KVP_DIR:-}" ]; then
+    KVP_DIR="$(strings "$(command -v hv_kvp_daemon)" | grep -o '/[^ ]*/hv_set_ifconfig' | head -n1 | xargs -r dirname || true)"
+fi
 KVP_DIR="${KVP_DIR:-/usr/libexec/hypervkvpd}"
 mkdir -p "$KVP_DIR"
 install -m 0755 "$HERE/hv_set_ifconfig" "$KVP_DIR/hv_set_ifconfig"
-echo "hv_set_ifconfig dipasang di $KVP_DIR (pastikan lokasi ini sesuai output strings di atas)."
+echo "hv_set_ifconfig dipasang di $KVP_DIR"
 
 # --- Halaman web ---
 mkdir -p /var/www/app

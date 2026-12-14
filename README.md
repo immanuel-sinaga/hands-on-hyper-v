@@ -49,7 +49,7 @@ Kolom **Di mana** menunjukkan mesin tempat script dijalankan (PowerShell sebagai
 ### 1. Laptop & Golden Image
 | # | Script | Di mana |
 |---|---|---|
-| 1 | Buat VM referensi, instal Windows Server, lalu `sysprep /generalize /oobe /shutdown` | VM referensi |
+| 1 | Buat VM referensi Gen 2 dengan disk **40 GB**, instal Windows Server 2025, lalu `sysprep /generalize /oobe /shutdown` | VM referensi |
 | 2 | `scripts/00-host/00-Prepare-GoldenImage.ps1 -GoldenVhdPath <vhdx>` | Laptop |
 | 3 | `scripts/00-host/01-New-LabSwitches.ps1` | Laptop |
 | 4 | `scripts/00-host/02-New-LabVMs.ps1 -GoldenVhdPath <vhdx> -AlpineIsoPath <iso>` | Laptop |
