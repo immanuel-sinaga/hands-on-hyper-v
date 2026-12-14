@@ -13,6 +13,12 @@ Keempat uji ini adalah klimaks video. Jalankan berurutan, dan lakukan gladi resi
 > SEDANG menjalankan VM (biasanya HV-NODE-02). Jika node yang salah dimatikan, cluster tidak perlu
 > melakukan failover dan uji terlihat "tidak terjadi apa-apa".
 
+> **Sebelum Uji 4:** nyalakan kembali node yang dimatikan di Uji 3 (`Start-VM -Name HV-NODE-02` di laptop)
+> dan tunggu sampai statusnya **Up** di Failover Cluster Manager. Lalu cek replikasi di node pemilik VM:
+> `Get-VMReplication -VMName VM-APP-01` harus menunjukkan **Health = Normal**. Jika Warning/Critical
+> (misalnya perlu resinkronisasi setelah crash), jalankan `Resume-VMReplication -VMName VM-APP-01 -Resynchronize`
+> dan tunggu sampai Normal. Tanpa ini, replika di HV-DRC-01 bisa tertinggal dan Uji 4 gagal atau memakai data lama.
+
 ## Kenapa hasilnya berbeda (bahan penjelasan)
 
 - **Uji 2 vs Uji 3:** Live Migration menyalin isi memori VM saat VM berjalan; hanya di langkah akhir VM

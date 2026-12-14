@@ -22,7 +22,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Spesifikasi dari Comprehensive list. RamMode: Static | Dynamic.
+# Spesifikasi sesuai docs/ip-plan.md. RamMode: Static | Dynamic.
 $vms = @(
     @{ Name='RTR-01';     Os='Alpine';  Cpu=1; Ram=256MB; RamMode='Static';  Nics=@(@{Name='SiteA';    Switch='vSW-SiteA'}, @{Name='SiteB';    Switch='vSW-SiteB'}) }
     @{ Name='DC-01';      Os='Windows'; Cpu=2; Ram=2GB;   RamMode='Dynamic'; Nics=@(@{Name='SiteA';    Switch='vSW-SiteA'}); DataDisks=@(@{Name='iSCSI'; Size=60GB}) }

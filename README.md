@@ -24,6 +24,8 @@ nested virtualization, Active Directory, SET Teaming, iSCSI + CSV, WSFC, SCVMM, 
                           └──────────── RTR-01 (Alpine) .1 ◀────────────────────┘
 ```
 
+Diagram topologi lengkap: [Site A](docs/topology-site-a.png) · [Site B](docs/topology-site-b.png)
+
 Detail lengkap: [docs/ip-plan.md](docs/ip-plan.md) · Uji chaos: [docs/chaos-tests.md](docs/chaos-tests.md)
 
 ## Yang dibutuhkan
@@ -32,7 +34,8 @@ Detail lengkap: [docs/ip-plan.md](docs/ip-plan.md) · Uji chaos: [docs/chaos-tes
 |---|---|---|
 | RAM untuk VM | ~21,25 GB (sisa ~10,75 GB untuk host + perekam layar) | ~29,25 GB (SCVMM-01 bisa 16 GB penuh) |
 | Storage | NVMe SSD, min. 80 GB kosong (terpakai ~45–65 GB dengan differencing disk) | sama |
-| CPU / OS | VT-x / AMD-V aktif di BIOS, Windows 10/11 Pro/Enterprise dengan Hyper-V | sama |
+| CPU | Min. 8 thread (total 20 vCPU, beberapa VM memakai 4 vCPU); VT-x / AMD-V aktif di BIOS | sama |
+| OS host | Intel: Windows 10/11 Pro/Enterprise dengan Hyper-V. **AMD (Ryzen/EPYC): wajib Windows 11** (nested virtualization di AMD butuh Windows 11 / Server 2022 ke atas) | sama |
 
 ISO: Windows Server 2025 Evaluation (Desktop Experience), SQL Server 2022 Evaluation,
 System Center 2025 VMM Evaluation + Windows ADK (dan WinPE add-on) untuk Windows Server 2025,

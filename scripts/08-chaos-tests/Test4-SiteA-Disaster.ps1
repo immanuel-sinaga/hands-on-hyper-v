@@ -39,7 +39,14 @@ switch ($Step) {
         Disconnect-VMNetworkAdapter -VMName 'RTR-01' -Name 'SiteA'
         if (-not $KeepSiteARunning) {
             Write-Host "Mematikan paksa Site A: $($siteA -join ', ')..." -ForegroundColor Red
-            $siteA | ForEach-Object { Stop-VM -Name $_ -TurnOff -Force }
+            # Lewati VM yang sudah mati (mis. HV-NODE-02 setelah Uji 3) agar DC-01 tetap ikut dimatikan.
+            foreach ($name in $siteA) {
+                if ((Get-VM -Name $name).State -eq 'Off') {
+                    Write-Host "$name sudah mati, dilewati." -ForegroundColor DarkGray
+                } else {
+                    Stop-VM -Name $name -TurnOff -Force
+                }
+            }
         }
         $state = if ($KeepSiteARunning) { 'Link antar situs putus (Site A masih hidup)' } else { 'Site A padam' }
         Write-Host "$state. Lanjutkan -Step Failover di HV-DRC-01." -ForegroundColor Yellow

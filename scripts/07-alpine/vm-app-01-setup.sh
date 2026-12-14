@@ -40,11 +40,24 @@ done
 
 # --- hv_set_ifconfig ---
 # hv_kvp_daemon memanggil skrip ini dari folder yang ditanam saat build (KVP_SCRIPTS_PATH).
-# Path lengkapnya tersimpan sebagai string di binary, jadi dibaca langsung dari sana.
+# Folder itu bisa tersimpan di binary sebagai path lengkap (".../hv_set_ifconfig") atau sebagai
+# format string (mis. "/usr/libexec/hypervkvpd/%s %s"), jadi keduanya dicari.
+# `strings` ada di binutils (tidak terpasang di Alpine dasar): dipasang sementara lalu dihapus.
+# Override manual: KVP_DIR=/path/folder sh vm-app-01-setup.sh
 if [ -z "${KVP_DIR:-}" ]; then
-    KVP_DIR="$(strings "$(command -v hv_kvp_daemon)" | grep -o '/[^ ]*/hv_set_ifconfig' | head -n1 | xargs -r dirname || true)"
+    apk add --no-cache --virtual .kvp-detect binutils >/dev/null
+    BIN="$(command -v hv_kvp_daemon)"
+    KVP_DIR="$(strings "$BIN" | grep -o '/[^ %"]*/hv_set_ifconfig' | head -n1 | xargs -r dirname || true)"
+    if [ -z "$KVP_DIR" ]; then
+        KVP_DIR="$(strings "$BIN" | grep -io '/[^ %"]*hyperv[^ %"]*/' | head -n1 | sed 's|/$||' || true)"
+    fi
+    apk del .kvp-detect >/dev/null || true
 fi
-KVP_DIR="${KVP_DIR:-/usr/libexec/hypervkvpd}"
+if [ -z "${KVP_DIR:-}" ]; then
+    KVP_DIR=/usr/libexec/hypervkvpd
+    echo "PERINGATAN: folder skrip KVP tidak terdeteksi, memakai default $KVP_DIR." >&2
+    echo "Pastikan lewat Test Failover: /var/log/hv_set_ifconfig.log harus terisi." >&2
+fi
 mkdir -p "$KVP_DIR"
 install -m 0755 "$HERE/hv_set_ifconfig" "$KVP_DIR/hv_set_ifconfig"
 echo "hv_set_ifconfig dipasang di $KVP_DIR"
