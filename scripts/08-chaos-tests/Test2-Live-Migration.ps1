@@ -6,7 +6,8 @@
 .DESCRIPTION
     Sebelum menjalankan: dari DC-01 jalankan  ping -t 10.10.10.100  dan buka
     http://10.10.10.100 di browser DC-01.
-    Hasil yang diharapkan: ping dan web tetap jalan (zero downtime).
+    Hasil yang diharapkan: ping dan web tetap jalan. Di akhir migrasi VM dijeda sesaat
+    (blackout) saat sisa memori disalin, jadi 0-1 ping bisa hilang; koneksi TCP bertahan.
 
 .NOTES
     Jalankan di: HV-NODE-01 atau HV-NODE-02 sebagai VDC\Administrator.

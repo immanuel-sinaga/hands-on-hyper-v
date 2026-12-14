@@ -17,7 +17,7 @@ nested virtualization, Active Directory, SET Teaming, iSCSI + CSV, WSFC, SCVMM, 
    ┌──────────── vSW-SiteA 10.10.10.0/24 ────────────┐   ┌──────── vSW-SiteB 10.20.20.0/24 ────────┐
    │ DC-01        .10  AD/DNS + iSCSI Target          │   │ DC-02      .10  AD/DNS sekunder          │
    │ HV-NODE-01   .21  ┐                              │   │ HV-DRC-01  .21  Hyper-V DR standalone    │
-   │ HV-NODE-02   .22  ┘ WSFC CLU-SITEA .30           │   │ SCVMM-01   .40  SCVMM + SQL 2022         │
+   │ HV-NODE-02   .22  ┘ WSFC CLU-SITEA .30           │   │ SCVMM-01   .40  SCVMM 2025 + SQL 2022    │
    │                     Replica Broker .31           │   │                                          │
    │   └─ VM-APP-01 .100 (nested, di CSV) ───── Hyper-V Replica ─────▶ VM-APP-01 .100 (saat DR)     │
    └──────────────────────┬───────────────────────────┘   └────────────────────┬─────────────────────┘
@@ -34,8 +34,13 @@ Detail lengkap: [docs/ip-plan.md](docs/ip-plan.md) · Uji chaos: [docs/chaos-tes
 | Storage | NVMe SSD, min. 80 GB kosong (terpakai ~45–65 GB dengan differencing disk) | sama |
 | CPU / OS | VT-x / AMD-V aktif di BIOS, Windows 10/11 Pro/Enterprise dengan Hyper-V | sama |
 
-ISO: Windows Server 2022/2025 Evaluation (Desktop Experience), SQL Server 2022 Evaluation,
-SCVMM 2022 UR1+ / 2025 Evaluation + Windows ADK, Alpine Linux `virt` x86_64.
+ISO: Windows Server 2025 Evaluation (Desktop Experience), SQL Server 2022 Evaluation,
+System Center 2025 VMM Evaluation + Windows ADK (dan WinPE add-on) untuk Windows Server 2025,
+Alpine Linux `virt` x86_64.
+
+> **Kenapa SCVMM 2025?** Semua VM memakai Windows Server 2025. SCVMM 2022 tidak mendukung
+> Windows Server 2025 sebagai host Hyper-V maupun server VMM; dukungan itu baru ada di VMM 2025.
+> Jika ingin tetap memakai SCVMM 2022, turunkan SEMUA VM Windows ke Server 2022.
 
 ## Urutan menjalankan
 
@@ -57,7 +62,7 @@ Kolom **Di mana** menunjukkan mesin tempat script dijalankan (PowerShell sebagai
 | 7 | `01-DC01-New-Forest.ps1` | DC-01 |
 | 8 | `02-DC01-Sites-And-Accounts.ps1` | DC-01 |
 | 9 | `00-Set-LabIP.ps1 -NewName DC-02 -IPAddress 10.20.20.10 -Gateway 10.20.20.1 -Dns 10.10.10.10` → restart | DC-02 |
-| 10 | `03-DC02-Add-DomainController.ps1`, lalu atur DNS kedua DC (lihat komentar di script) | DC-02 |
+| 10 | `03-DC02-Add-DomainController.ps1`, lalu atur DNS kedua DC: DC-01 → `10.10.10.10, 10.20.20.10`, DC-02 → `10.20.20.10, 10.10.10.10` | DC-02 / DC-01 |
 
 ### 3. Host Hyper-V & jaringan (HV-NODE-01, HV-NODE-02, HV-DRC-01)
 | # | Script | Di mana |

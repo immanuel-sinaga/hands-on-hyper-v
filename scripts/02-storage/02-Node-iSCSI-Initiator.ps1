@@ -7,6 +7,11 @@
     Jalankan di: HV-NODE-01 dan HV-NODE-02 (setelah join domain).
     Jika Multipath-IO baru diinstal, server meminta restart; jalankan ulang skrip ini setelahnya.
     Jangan inisialisasi disk di sini; itu dilakukan sekali oleh 04-cluster\01-New-Cluster.ps1.
+
+    Catatan jalur: tiap node punya SATU vNIC host (vEthernet (SET-vSwitch)) dan DC-01 punya satu
+    portal (10.10.10.10), jadi hanya ada satu sesi iSCSI = satu jalur di MPIO. Redundansi link
+    datang dari SET (Uplink-1 + Uplink-2), bukan dari MPIO. MPIO tetap dipasang agar siap jika
+    nanti ditambah vNIC/portal kedua.
 #>
 param(
     [string]$TargetPortal = '10.10.10.10'
