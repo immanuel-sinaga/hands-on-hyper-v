@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Alur Golden Image:
-      1. Buat VM referensi Gen 2, instal Windows Server 2022/2025 Evaluation (Desktop Experience).
+      1. Buat VM referensi Gen 2, instal Windows Server 2025 Evaluation (Desktop Experience).
       2. (Opsional, lab offline) Matikan real-time protection Defender agar tidak ada lonjakan RAM
          di node 3 GB saat Live Migration/failover.
       3. Di DALAM VM referensi, jalankan:
@@ -21,7 +21,7 @@
 #>
 param(
     [Parameter(Mandatory)]
-    [string]$GoldenVhdPath   # contoh: D:\HyperV-Lab\Golden\WS2022-Golden.vhdx
+    [string]$GoldenVhdPath   # contoh: D:\HyperV-Lab\Golden\WS2025-Golden.vhdx
 )
 
 if (-not (Test-Path $GoldenVhdPath)) { throw "File tidak ditemukan: $GoldenVhdPath" }

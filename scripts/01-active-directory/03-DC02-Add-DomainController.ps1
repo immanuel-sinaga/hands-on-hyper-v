@@ -26,5 +26,5 @@ Install-ADDSDomainController `
     -Force
 
 # Setelah DC-02 restart, atur DNS kedua DC (lihat docs/ip-plan.md):
-#   Di DC-02: Set-DnsClientServerAddress -InterfaceAlias <nic> -ServerAddresses 10.10.10.10,127.0.0.1
-#   Di DC-01: Set-DnsClientServerAddress -InterfaceAlias <nic> -ServerAddresses 10.20.20.10,127.0.0.1
+#   Di DC-02: Set-DnsClientServerAddress -InterfaceAlias <nic> -ServerAddresses 10.20.20.10,10.10.10.10
+#   Di DC-01: Set-DnsClientServerAddress -InterfaceAlias <nic> -ServerAddresses 10.10.10.10,10.20.20.10

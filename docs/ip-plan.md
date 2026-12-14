@@ -15,17 +15,19 @@ Tanpa VLAN: semua adapter *untagged*.
 | Nama | Situs | OS & Peran | vCPU | RAM | Disk | NIC | IP | Gateway | DNS (primer, sekunder) |
 |---|---|---|---|---|---|---|---|---|---|
 | RTR-01 | Core | Alpine Linux, router antar-situs | 1 | 256 MB static | 4 GB | 2 (Site A + Site B) | 10.10.10.1 / 10.20.20.1 | — | — |
-| DC-01 | Site A | AD/DNS primer + iSCSI Target | 2 | 2 GB dynamic | 40 GB diff + 60 GB data (iSCSI) | 1 (vSW-SiteA) | 10.10.10.10 | 10.10.10.1 | 10.20.20.10, 127.0.0.1 |
+| DC-01 | Site A | AD/DNS primer + iSCSI Target | 2 | 2 GB dynamic | 40 GB diff + 60 GB data (iSCSI) | 1 (vSW-SiteA) | 10.10.10.10 | 10.10.10.1 | 10.10.10.10, 10.20.20.10 |
 | HV-NODE-01 | Site A | Hyper-V cluster node 1 | 4 | 3 GB static | 40 GB diff | 2 → SET-vSwitch | 10.10.10.21 | 10.10.10.1 | 10.10.10.10, 10.20.20.10 |
 | HV-NODE-02 | Site A | Hyper-V cluster node 2 | 4 | 3 GB static | 40 GB diff | 2 → SET-vSwitch | 10.10.10.22 | 10.10.10.1 | 10.10.10.10, 10.20.20.10 |
 | CLU-SITEA | Site A | WSFC cluster (CNO) | — | — | — | — | 10.10.10.30 | — | otomatis |
 | CLU-SITEA-RB | Site A | Hyper-V Replica Broker | — | — | — | — | 10.10.10.31 | — | otomatis |
-| DC-02 | Site B | AD/DNS sekunder | 1 | 2 GB dynamic | 40 GB diff | 1 (vSW-SiteB) | 10.20.20.10 | 10.20.20.1 | 10.10.10.10, 127.0.0.1 |
+| DC-02 | Site B | AD/DNS sekunder | 1 | 2 GB dynamic | 40 GB diff | 1 (vSW-SiteB) | 10.20.20.10 | 10.20.20.1 | 10.20.20.10, 10.10.10.10 |
 | HV-DRC-01 | Site B | Hyper-V DR standalone | 4 | 3 GB static | 40 GB diff + 40 GB replica | 2 → SET-vSwitch | 10.20.20.21 | 10.20.20.1 | 10.20.20.10, 10.10.10.10 |
-| SCVMM-01 | Site B | SCVMM + SQL Server 2022 lokal | 4 | dynamic, start 4 GB, max 8 GB (12–16 GB di laptop 64 GB) | 60 GB diff | 1 (vSW-SiteB) | 10.20.20.40 | 10.20.20.1 | 10.20.20.10, 10.10.10.10 |
+| SCVMM-01 | Site B | SCVMM 2025 + SQL Server 2022 lokal | 4 | dynamic, start 4 GB, max 8 GB (12–16 GB di laptop 64 GB) | 60 GB diff | 1 (vSW-SiteB) | 10.20.20.40 | 10.20.20.1 | 10.20.20.10, 10.10.10.10 |
 | VM-APP-01 | L2 (nested) | Alpine Linux, web + ping | 1 | 256 MB static | 4 GB di LUN-CSV-01 | 1 (SET-vSwitch) | 10.10.10.100 (DR: 10.20.20.100) | 10.10.10.1 (DR: 10.20.20.1) | DC situs lokal |
 
-> Catatan DNS awal: saat membuat forest, arahkan DC-01 ke 127.0.0.1. Setelah DC-02 dipromosikan, jadikan 10.20.20.10 DNS primer DC-01.
+> Catatan DNS awal: saat membuat forest, arahkan DC-01 ke 127.0.0.1. Setelah DC-02 dipromosikan,
+> setiap DC memakai IP-nya sendiri sebagai DNS primer dan DC situs lain sebagai sekunder
+> (DC-01: 10.10.10.10, 10.20.20.10 · DC-02: 10.20.20.10, 10.10.10.10), sesuai diagram topologi.
 
 ## Active Directory, cluster & storage
 
