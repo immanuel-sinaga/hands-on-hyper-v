@@ -2,6 +2,10 @@
 
 Keempat uji ini adalah klimaks video. Jalankan berurutan, dan lakukan gladi resik dulu sebelum merekam.
 
+**Gladi otomatis:** `scripts/08-chaos-tests/Run-ChaosTests.ps1` menjalankan Uji 1-4 dari laptop dan
+menilai sendiri LULUS/GAGAL. Secara default Uji 4 dibatalkan (`Stop-VMFailover`) dan Site A dipulihkan,
+sehingga lab bisa dipakai lagi untuk rekaman. `-Commit` mengunci failover (tidak bisa dibatalkan).
+
 | # | Uji | Dijalankan di | Pantau dari | Hasil yang diharapkan |
 |---|---|---|---|---|
 | 1 | SET Teaming HA | Laptop: `Test1-SET-Teaming.ps1` | DC-01: `ping -t 10.10.10.21` | Koneksi tetap hidup lewat Uplink-2. Wajar 1–2 ping hilang saat link-state terdeteksi. |
