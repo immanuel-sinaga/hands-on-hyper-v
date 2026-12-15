@@ -12,20 +12,17 @@
       - Sisa sementara Build-Lab: NAT 'LabTempNat', aturan firewall 'Lab temp HTTP 8080'.
       - Folder lab (default C:\HyperV-Lab), termasuk Golden Image, kecuali -KeepGolden.
 
-    Tidak disentuh: folder repo (C:\Lab), file ISO, fitur Hyper-V di laptop.
-
-    -RestoreNATNetwork: buat lagi NAT lama 'NATNetwork' (192.168.10.0/24) yang dihapus sebelum
-    Build-Lab, hanya jika switch NATSwitch dengan IP 192.168.10.1 masih ada.
+    Tidak disentuh: folder repo, file ISO, fitur Hyper-V di laptop, dan NAT/switch lain milik Anda.
+    Jika Anda menghapus NAT lain sebelum Build-Lab, buat lagi sendiri (lihat README folder ini).
 
 .EXAMPLE
     .\Remove-Lab.ps1
 .EXAMPLE
-    .\Remove-Lab.ps1 -KeepGolden -RestoreNATNetwork
+    .\Remove-Lab.ps1 -KeepGolden
 #>
 param(
     [string]$LabPath = 'C:\HyperV-Lab',
     [switch]$KeepGolden,
-    [switch]$RestoreNATNetwork,
     [switch]$Force
 )
 
@@ -60,7 +57,6 @@ Write-Host "  VM      : $(if ($vms) { ($vms.Name) -join ', ' } else { '(tidak ad
 Write-Host "  Switch  : $(if ($sws) { ($sws.Name) -join ', ' } else { '(tidak ada)' })"
 Write-Host "  Folder  : $LabPath $(if ($KeepGolden) { '(kecuali Golden\)' })$(if (-not (Test-Path $LabPath)) { ' (tidak ada)' })"
 Write-Host "  Lainnya : NAT LabTempNat, firewall 'Lab temp HTTP 8080', IP laptop 10.10.10.254 (jika ada)"
-if ($RestoreNATNetwork) { Write-Host "  Lalu    : NAT lama 'NATNetwork' 192.168.10.0/24 dibuat lagi" -ForegroundColor Yellow }
 if (-not $Force) {
     if ((Read-Host "`nKetik HAPUS untuk melanjutkan") -cne 'HAPUS') { Write-Host 'Dibatalkan. Tidak ada yang diubah.'; return }
 }
@@ -98,17 +94,6 @@ if (Test-Path $LabPath) {
     Write-Host "Folder $LabPath dihapus$(if ($KeepGolden) { ' (Golden\ disimpan)' })." -ForegroundColor Green
 }
 
-# ---------------------------------------------------------------- NAT lama (opsional)
-if ($RestoreNATNetwork) {
-    if (Get-NetNat -Name 'NATNetwork' -ErrorAction SilentlyContinue) {
-        Write-Host 'NAT NATNetwork sudah ada.' -ForegroundColor Yellow
-    } elseif (Get-NetIPAddress -IPAddress 192.168.10.1 -ErrorAction SilentlyContinue) {
-        New-NetNat -Name 'NATNetwork' -InternalIPInterfaceAddressPrefix '192.168.10.0/24' | Out-Null
-        Write-Host 'NAT NATNetwork (192.168.10.0/24) dibuat lagi.' -ForegroundColor Green
-    } else {
-        Write-Warning 'NATNetwork tidak dibuat: tidak ada adaptor dengan IP 192.168.10.1 (switch NATSwitch).'
-    }
-}
 
 # ---------------------------------------------------------------- cek akhir
 Write-Host "`nSisa yang masih ada (seharusnya kosong):" -ForegroundColor Cyan
