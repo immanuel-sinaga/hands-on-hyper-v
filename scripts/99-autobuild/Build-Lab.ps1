@@ -378,10 +378,18 @@ if ($StartPhase -le 5) {
         # Role Hyper-V bisa restart dua kali: ulangi sampai layanan vmms berjalan.
         $vmmsOk = $false
         for ($i = 0; $i -lt 30 -and -not $vmmsOk; $i++) {
-            try { $vmmsOk = Invoke-VM $n $LocalCred { (Get-Service vmms -ErrorAction SilentlyContinue).Status -eq 'Running' } } catch {}
+            # Siap = vmms jalan DAN antarmuka WMI Hyper-V (root\virtualization\v2) sudah menjawab.
+            # vmms bisa sudah Running sebelum WMI siap; New-VMSwitch butuh WMI.
+            try {
+                $vmmsOk = Invoke-VM $n $LocalCred {
+                    if ((Get-Service vmms -ErrorAction SilentlyContinue).Status -ne 'Running') { return $false }
+                    try { Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemManagementService -ErrorAction Stop | Out-Null; $true }
+                    catch { $false }
+                }
+            } catch {}
             if (-not $vmmsOk) { Start-Sleep 20 }
         }
-        if (-not $vmmsOk) { throw "Layanan vmms di $n tidak jalan." }
+        if (-not $vmmsOk) { throw "Hyper-V di $n belum siap (vmms/WMI) setelah 10 menit." }
 
         Write-Step "${n}: SET-vSwitch + IP $($h.IP)"
         Invoke-VM $n $LocalCred {
