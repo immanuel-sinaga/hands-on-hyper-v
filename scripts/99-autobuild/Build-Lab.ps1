@@ -196,7 +196,15 @@ $HvHosts = @(
     @{ Name = 'HV-DRC-01';  IP = '10.20.20.21'; GW = '10.20.20.1'; DNS = '10.20.20.10', '10.10.10.10' }
 )
 
-# Pastikan SET-vSwitch + IP host ada (pernah hilang sekali di HV-NODE-01 setelah restart; penyebab belum diketahui).
+# Cek nyata apakah VM sudah join domain. JANGAN menilai dari berhasil-tidaknya login VDC\Administrator:
+# lewat PowerShell Direct, login itu ternyata bisa berhasil di server yang belum join (password lokal sama).
+function Test-VMDomainJoined {
+    param([string]$VMName)
+    Wait-VMReady -VMName $VMName -Cred $LocalCred
+    [bool](Invoke-VM $VMName $LocalCred { (Get-CimInstance Win32_ComputerSystem).PartOfDomain })
+}
+
+# Pastikan SET-vSwitch + IP host ada sebelum langkah yang butuh jaringan (cadangan; juga menampilkan peringatan jika harus diperbaiki).
 function Confirm-HostNetwork {
     param([hashtable]$H)
     $r = Invoke-VM $H.Name $DomainCred {
@@ -387,10 +395,7 @@ if ($StartPhase -le 5) {
     foreach ($h in $HvHosts) {
         $n = $h.Name
         Start-VM -Name $n -ErrorAction SilentlyContinue
-        $joined = $false
-        try { Invoke-Command -VMName $n -Credential $DomainCred -ScriptBlock { 1 } -ErrorAction Stop | Out-Null; $joined = $true } catch {}
-        if ($joined) { Write-Step "$n sudah join domain, dilewati."; continue }
-        Wait-VMReady -VMName $n -Cred $LocalCred
+        if (Test-VMDomainJoined $n) { Write-Step "$n sudah join domain, dilewati."; continue }
 
         Write-Step "${n}: nama NIC + role Hyper-V"
         Invoke-VM $n $LocalCred {
@@ -438,15 +443,19 @@ if ($StartPhase -le 5) {
 
     $n = 'SCVMM-01'
     Start-VM -Name $n -ErrorAction SilentlyContinue
-    $joined = $false
-    try { Invoke-Command -VMName $n -Credential $DomainCred -ScriptBlock { 1 } -ErrorAction Stop | Out-Null; $joined = $true } catch {}
-    if (-not $joined) {
-        Wait-VMReady -VMName $n -Cred $LocalCred
+    if (-not (Test-VMDomainJoined $n)) {
         Invoke-VM $n $LocalCred { $p = Get-Partition -DriveLetter C; $max = (Get-PartitionSupportedSize -DriveLetter C).SizeMax; if ($p.Size -lt $max - 1MB) { Resize-Partition -DriveLetter C -Size $max } }
         Invoke-VM $n $LocalCred $SetIpBlock -ArgumentList '10.20.20.40', '10.20.20.1', @('10.20.20.10', '10.10.10.10'), $null
         Invoke-VM $n $LocalCred $JoinBlock -ArgumentList $Pw
         Restart-VMGuest -VMName $n -WaitCred $DomainCred
     }
+}
+
+if ($StartPhase -le 6) {
+    foreach ($n in @($HvHosts.Name) + 'SCVMM-01') {
+        if (-not (Test-VMDomainJoined $n)) { throw "$n belum join domain vdc.lab. Jalankan ulang dengan -StartPhase 5." }
+    }
+    Write-Step 'semua host + SCVMM-01 sudah join domain (dicek PartOfDomain).'
 }
 
 # ================================================================= FASE 6
