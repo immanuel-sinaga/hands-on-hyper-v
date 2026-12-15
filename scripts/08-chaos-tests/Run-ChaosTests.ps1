@@ -211,7 +211,7 @@ if (4 -in $Tests) {
     $owner = (Get-AppOwner (Get-RunningNode)).Owner
     $healthy = $false; $t0 = Get-Date
     while (-not $healthy -and ((Get-Date) - $t0).TotalMinutes -lt 25) {
-        $rep = Invoke-VM $owner { Get-VMReplication -VMName 'VM-APP-01' | Select-Object State, Health }
+        $rep = Invoke-VM $owner { Get-VMReplication -VMName 'VM-APP-01' | Select-Object @{n='State';e={"$($_.State)"}}, @{n='Health';e={"$($_.Health)"}} }
         Write-Step "replikasi di ${owner}: State=$($rep.State) Health=$($rep.Health)"
         if ("$($rep.Health)" -eq 'Normal' -and "$($rep.State)" -eq 'Replicating') { $healthy = $true; break }
         if ("$($rep.State)" -match 'Resynchron|Suspended|Error|Critical|Paused' -or "$($rep.Health)" -eq 'Critical') {
@@ -224,6 +224,7 @@ if (4 -in $Tests) {
     }
     if (-not $healthy) { throw 'Replikasi tidak kembali Normal dalam 25 menit; Uji 4 tidak dijalankan.' }
     Start-Sleep 45   # beri waktu satu siklus replikasi (30 dtk) setelah sehat
+    # (State/Health diubah ke teks di dalam VM; lewat PowerShell Direct nilai enum tiba sebagai angka)
 
     Write-Title "Uji 4 - Site A padam ($(if ($Commit) { 'COMMIT' } else { 'gladi: dibatalkan + dipulihkan' }))"
     Write-Step 'putus NIC SiteA RTR-01; Turn Off DC-01, HV-NODE-01, HV-NODE-02...'
@@ -276,7 +277,7 @@ if ($n -eq 2 -and "$($g.State)" -ne 'Online') { Start-ClusterGroup -Name 'VM-APP
         $owner = (Get-AppOwner 'HV-NODE-01').Owner
         $healthy = $false; $t3 = Get-Date
         while (-not $healthy -and ((Get-Date) - $t3).TotalMinutes -lt 25) {
-            $rep = Invoke-VM $owner { Get-VMReplication -VMName 'VM-APP-01' | Select-Object State, Health }
+            $rep = Invoke-VM $owner { Get-VMReplication -VMName 'VM-APP-01' | Select-Object @{n='State';e={"$($_.State)"}}, @{n='Health';e={"$($_.Health)"}} }
             if ("$($rep.Health)" -eq 'Normal' -and "$($rep.State)" -eq 'Replicating') { $healthy = $true; break }
             Invoke-VM $owner {
                 $r = Get-VMReplication -VMName 'VM-APP-01'
