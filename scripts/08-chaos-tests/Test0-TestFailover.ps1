@@ -27,7 +27,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $cred = [pscredential]::new('VDC\Administrator', (Read-Host -AsSecureString 'Password lab'))
 
-Invoke-Command -VMName 'HV-DRC-01' -Credential $cred -ArgumentList $TimeoutMin, [bool]$Keep -ScriptBlock {
+$keepTest = $Keep.IsPresent   # dihitung di sini: '[bool]$Keep' di daftar argumen dibaca sebagai teks, bukan boolean
+Invoke-Command -VMName 'HV-DRC-01' -Credential $cred -ArgumentList $TimeoutMin, $keepTest -ScriptBlock {
     param($timeoutMin, $keep)
     $ErrorActionPreference = 'Stop'
     $vm = 'VM-APP-01'
@@ -40,7 +41,7 @@ Invoke-Command -VMName 'HV-DRC-01' -Credential $cred -ArgumentList $TimeoutMin, 
     Get-VMNetworkAdapterFailoverConfiguration -VMName $vm | Format-List IPv4Address, IPv4SubnetMask, IPv4DefaultGateway, IPv4PreferredDNSServer
 
     $before = (Get-VM).Name
-    Start-VMFailover -VMName $vm -AsTest -Confirm:$false
+    Start-VMFailover -VMName $vm -AsTest -Confirm:$false | Out-Null
     $test = Get-VM | Where-Object { $_.Name -notin $before } | Select-Object -First 1
     if (-not $test) { throw 'VM uji tidak ditemukan setelah Start-VMFailover -AsTest.' }
     "VM uji: $($test.Name)"
