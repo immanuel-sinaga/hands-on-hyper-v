@@ -67,7 +67,7 @@ $LocalCred  = [pscredential]::new('.\Administrator', $sec)
 $DomainCred = [pscredential]::new('VDC\Administrator', $sec)
 
 # ---------------------------------------------------------------- helper
-function Write-Phase($n, $text) { Write-Host "`n=== Fase $n · $text ===" -ForegroundColor Cyan }
+function Write-Phase($n, $text) { Write-Host "`n=== Fase $n - $text ===" -ForegroundColor Cyan }
 function Write-Step($text)      { Write-Host "  > $text" -ForegroundColor Gray }
 
 function Wait-VMReady {
@@ -202,6 +202,9 @@ if ($StartPhase -le 1) {
     if (-not (Test-Path $GoldenVhd)) {
         Write-Step 'membuat Golden Image langsung dari ISO (Expand-WindowsImage)...'
         New-Item (Split-Path $GoldenVhd) -ItemType Directory -Force | Out-Null
+        # Dibangun dengan nama sementara; baru diganti ke nama akhir jika semua langkah berhasil.
+        $buildVhd = "$GoldenVhd.building.vhdx"
+        if (Test-Path $buildVhd) { Dismount-VHD -Path $buildVhd -ErrorAction SilentlyContinue; Remove-Item $buildVhd -Force }
         $iso = Mount-DiskImage -ImagePath $WindowsIsoPath -PassThru
         try {
             $isoDrive = ($iso | Get-Volume).DriveLetter
@@ -209,8 +212,8 @@ if ($StartPhase -le 1) {
             $img = Get-WindowsImage -ImagePath $wim.FullName | Where-Object ImageName -like '*Standard*Desktop*' | Select-Object -First 1
             if (-not $img) { throw 'Edisi "Standard (Desktop Experience)" tidak ditemukan di ISO.' }
             Write-Step "edisi: $($img.ImageName)"
-            New-VHD -Path $GoldenVhd -SizeBytes 40GB -Dynamic | Out-Null
-            $disk = Mount-VHD -Path $GoldenVhd -Passthru | Get-Disk
+            New-VHD -Path $buildVhd -SizeBytes 40GB -Dynamic | Out-Null
+            $disk = Mount-VHD -Path $buildVhd -Passthru | Get-Disk
             Initialize-Disk -Number $disk.Number -PartitionStyle GPT
             # Dibuat sebagai partisi data dulu agar bisa diberi huruf drive; diubah jadi EFI setelah bcdboot.
             $efi = New-Partition -DiskNumber $disk.Number -Size 260MB -GptType '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}' -AssignDriveLetter
@@ -222,14 +225,15 @@ if ($StartPhase -le 1) {
             $osL  = (Get-Partition -DiskNumber $disk.Number -PartitionNumber $os.PartitionNumber).DriveLetter
             Write-Step 'menyalin image Windows (beberapa menit)...'
             Expand-WindowsImage -ImagePath $wim.FullName -Index $img.ImageIndex -ApplyPath "${osL}:\" | Out-Null
-            & "${osL}:\Windows\System32\bcdboot.exe" "${osL}:\Windows" /s "${efiL}:" /f UEFI | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw 'bcdboot gagal.' }
+            $bcdOut = & "${osL}:\Windows\System32\bcdboot.exe" "${osL}:\Windows" /s "${efiL}:" /f UEFI 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "bcdboot gagal (kode $LASTEXITCODE, Windows=${osL}:, System=${efiL}:): $($bcdOut -join ' ')" }
             Remove-PartitionAccessPath -DiskNumber $disk.Number -PartitionNumber $efi.PartitionNumber -AccessPath "${efiL}:\"
             Set-Partition -DiskNumber $disk.Number -PartitionNumber $efi.PartitionNumber -GptType '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'
         } finally {
-            Dismount-VHD -Path $GoldenVhd -ErrorAction SilentlyContinue
+            Dismount-VHD -Path $buildVhd -ErrorAction SilentlyContinue
             Dismount-DiskImage -ImagePath $WindowsIsoPath | Out-Null
         }
+        Rename-Item -Path $buildVhd -NewName (Split-Path $GoldenVhd -Leaf)
         & "$ScriptsRoot\00-host\00-Prepare-GoldenImage.ps1" -GoldenVhdPath $GoldenVhd
     } else { Write-Step 'Golden Image sudah ada, dilewati.' }
 
