@@ -18,7 +18,7 @@ iface eth0 inet static
     netmask 255.255.255.0
     gateway 10.10.10.1
 "
-DNSOPTS="-n 1.1.1.1"
+DNSOPTS="-d vdc.lab -n 1.1.1.1"
 TIMEZONEOPTS=UTC
 PROXYOPTS=none
 APKREPOSOPTS="-1 -c"
