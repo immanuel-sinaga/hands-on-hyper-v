@@ -507,18 +507,21 @@ if ($StartPhase -le 7) {
     Write-Step 'validasi + buat cluster (5-15 menit)...'
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -Body @'
 $nodes = 'HV-NODE-01', 'HV-NODE-02'
-Test-Cluster -Node $nodes -WarningAction SilentlyContinue | Out-Null
-if (-not (Get-Cluster -Name CLU-SITEA -ErrorAction SilentlyContinue)) {
+# Semua perintah cluster di bawah memakai cluster LOKAL (node ini anggotanya), bukan nama CLU-SITEA,
+# karena nama itu bisa belum terdaftar di DNS sesaat setelah dibuat ("No such host is known").
+if (-not (Get-Cluster -ErrorAction SilentlyContinue)) {
+    Test-Cluster -Node $nodes -WarningAction SilentlyContinue | Out-Null
     New-Cluster -Name CLU-SITEA -Node $nodes -StaticAddress 10.10.10.30 -NoStorage -WarningAction SilentlyContinue | Out-Null
 }
-$avail = Get-ClusterAvailableDisk -Cluster CLU-SITEA
+for ($i = 0; $i -lt 30 -and -not (Get-Cluster -ErrorAction SilentlyContinue); $i++) { Start-Sleep 10 }
+$avail = Get-ClusterAvailableDisk
 $q = $avail | Where-Object Size -le 2GB
 $c = $avail | Where-Object Size -gt 2GB
-if ($q) { $r = $q | Add-ClusterDisk -Cluster CLU-SITEA; $r.Name = 'Disk-Quorum'; Set-ClusterQuorum -Cluster CLU-SITEA -DiskWitness 'Disk-Quorum' | Out-Null }
-if ($c) { $r = $c | Add-ClusterDisk -Cluster CLU-SITEA; $r.Name = 'Disk-CSV01'; Add-ClusterSharedVolume -Cluster CLU-SITEA -Name 'Disk-CSV01' | Out-Null }
-Get-ClusterNode -Cluster CLU-SITEA | Format-Table Name, State
-Get-ClusterQuorum -Cluster CLU-SITEA | Format-List QuorumResource
-Get-ClusterSharedVolume -Cluster CLU-SITEA | Format-Table Name, State, OwnerNode
+if ($q) { $r = $q | Add-ClusterDisk; $r.Name = 'Disk-Quorum'; Set-ClusterQuorum -DiskWitness 'Disk-Quorum' | Out-Null }
+if ($c) { $r = $c | Add-ClusterDisk; $r.Name = 'Disk-CSV01'; Add-ClusterSharedVolume -Name 'Disk-CSV01' | Out-Null }
+Get-ClusterNode | Format-Table Name, State
+Get-ClusterQuorum | Format-List QuorumResource
+Get-ClusterSharedVolume | Format-Table Name, State, OwnerNode
 '@
 }
 
@@ -547,7 +550,7 @@ if (-not (Get-VM -Name $name -ErrorAction SilentlyContinue)) {
     Add-VMDvdDrive -VMName $name -Path 'C:\ClusterStorage\Volume1\ISO\alpine.iso'
     Set-VMFirmware -VMName $name -FirstBootDevice (Get-VMDvdDrive -VMName $name)
     Set-VM -VMName $name -AutomaticCheckpointsEnabled $false
-    Add-ClusterVirtualMachineRole -Cluster CLU-SITEA -VMName $name | Out-Null
+    Add-ClusterVirtualMachineRole -VMName $name | Out-Null
 }
 Start-VM -Name $name -ErrorAction SilentlyContinue
 'VM-APP-01 menyala dari ISO.'
@@ -596,7 +599,7 @@ Start-VM -Name $name -ErrorAction SilentlyContinue
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -Body @'
 Set-VMDvdDrive -VMName 'VM-APP-01' -Path $null
 Set-VMFirmware -VMName 'VM-APP-01' -FirstBootDevice (Get-VMHardDiskDrive -VMName 'VM-APP-01')
-Start-ClusterGroup -Cluster CLU-SITEA -Name 'VM-APP-01' | Out-Null
+Start-ClusterGroup -Name 'VM-APP-01' | Out-Null
 '@
     Write-Step 'menunggu http://10.10.10.100 ...'
     $deadline = (Get-Date).AddMinutes(15); $up = $false
@@ -613,13 +616,13 @@ if ($StartPhase -le 9) {
     Write-Phase 9 'Hyper-V Replica'
     foreach ($h in $HvHosts) { Confirm-HostNetwork $h }
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -Body @'
-if (-not (Get-ClusterGroup -Cluster CLU-SITEA -Name 'CLU-SITEA-RB' -ErrorAction SilentlyContinue)) {
-    Add-ClusterServerRole -Cluster CLU-SITEA -Name 'CLU-SITEA-RB' -StaticAddress 10.10.10.31 | Out-Null
-    Add-ClusterResource -Cluster CLU-SITEA -Name 'Virtual Machine Replication Broker' -Type 'Virtual Machine Replication Broker' -Group 'CLU-SITEA-RB' | Out-Null
-    Add-ClusterResourceDependency -Cluster CLU-SITEA -Resource 'Virtual Machine Replication Broker' -Provider 'CLU-SITEA-RB' | Out-Null
+if (-not (Get-ClusterGroup -Name 'CLU-SITEA-RB' -ErrorAction SilentlyContinue)) {
+    Add-ClusterServerRole -Name 'CLU-SITEA-RB' -StaticAddress 10.10.10.31 | Out-Null
+    Add-ClusterResource -Name 'Virtual Machine Replication Broker' -Type 'Virtual Machine Replication Broker' -Group 'CLU-SITEA-RB' | Out-Null
+    Add-ClusterResourceDependency -Resource 'Virtual Machine Replication Broker' -Provider 'CLU-SITEA-RB' | Out-Null
 }
-Start-ClusterGroup -Cluster CLU-SITEA -Name 'CLU-SITEA-RB' | Out-Null
-Get-ClusterGroup -Cluster CLU-SITEA -Name 'CLU-SITEA-RB' | Format-Table Name, State, OwnerNode
+Start-ClusterGroup -Name 'CLU-SITEA-RB' | Out-Null
+Get-ClusterGroup -Name 'CLU-SITEA-RB' | Format-Table Name, State, OwnerNode
 '@
     Invoke-VM 'HV-DRC-01' $DomainCred {
         $ErrorActionPreference = 'Stop'
@@ -632,8 +635,8 @@ Get-ClusterGroup -Cluster CLU-SITEA -Name 'CLU-SITEA-RB' | Format-Table Name, St
     Write-Step 'aktifkan replikasi + replikasi awal...'
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -TimeoutMin 40 -Body @'
 # Pastikan VM ada di node ini, supaya cmdlet replikasi berjalan lokal (tanpa double hop).
-if ((Get-ClusterGroup -Cluster CLU-SITEA -Name 'VM-APP-01').OwnerNode.Name -ne $env:COMPUTERNAME) {
-    Move-ClusterVirtualMachineRole -Cluster CLU-SITEA -Name 'VM-APP-01' -Node $env:COMPUTERNAME -MigrationType Live | Out-Null
+if ((Get-ClusterGroup -Name 'VM-APP-01').OwnerNode.Name -ne $env:COMPUTERNAME) {
+    Move-ClusterVirtualMachineRole -Name 'VM-APP-01' -Node $env:COMPUTERNAME -MigrationType Live | Out-Null
 }
 & {
     if (-not (Get-VMReplication -VMName 'VM-APP-01' -ErrorAction SilentlyContinue)) {
@@ -662,8 +665,8 @@ if ($StartPhase -le 10) {
     Get-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     Write-Host '  NAT sementara dihapus (lab offline). IP laptop 10.10.10.254 dibiarkan agar laptop bisa membuka http://10.10.10.100.' -ForegroundColor Gray
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -Body @'
-Get-ClusterNode -Cluster CLU-SITEA | Format-Table Name, State
-Get-ClusterGroup -Cluster CLU-SITEA | Format-Table Name, State, OwnerNode
+Get-ClusterNode | Format-Table Name, State
+Get-ClusterGroup | Format-Table Name, State, OwnerNode
 '@
     Write-Host "`nLab selesai. Lanjutkan uji chaos: docs/chaos-tests.md (scripts/08-chaos-tests)." -ForegroundColor Green
 }
