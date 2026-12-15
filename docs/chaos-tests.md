@@ -8,9 +8,9 @@ sehingga lab bisa dipakai lagi untuk rekaman. `-Commit` mengunci failover (tidak
 
 | # | Uji | Dijalankan di | Pantau dari | Hasil yang diharapkan |
 |---|---|---|---|---|
-| 1 | SET Teaming HA | Laptop: `Test1-SET-Teaming.ps1` | DC-01: `ping -t 10.10.10.21` | Koneksi tetap hidup lewat Uplink-2. Wajar 1–2 ping hilang saat link-state terdeteksi. |
+| 1 | SET Teaming HA | Laptop: `Test1-SET-Teaming.ps1` | DC-01: `ping -t 10.10.10.21` | Koneksi tetap hidup lewat Uplink-2. 0–2 ping bisa hilang saat link-state terdeteksi (gladi: 0 dari 50). |
 | 2 | Live Migration | HV-NODE-01/02: `Test2-Live-Migration.ps1` | DC-01: `ping -t 10.10.10.100` + browser | VM-APP-01 pindah node tanpa downtime yang terasa: 0–1 ping bisa hilang saat VM dijeda sesaat di akhir migrasi. |
-| 3 | Node Hard Crash | Laptop: `Test3-Node-Hard-Crash.ps1 -OwnerNode HV-NODE-02` (pemilik VM setelah Uji 2; cek dulu dengan `Get-ClusterGroup VM-APP-01`) | Failover Cluster Manager / SCVMM | Heartbeat hilang → VM-APP-01 **restart** otomatis di node lain (ping putus selama boot). |
+| 3 | Node Hard Crash | Laptop: `Test3-Node-Hard-Crash.ps1 -OwnerNode HV-NODE-02` (pemilik VM setelah Uji 2; cek dulu dengan `Get-ClusterGroup VM-APP-01`) | Failover Cluster Manager / SCVMM | Heartbeat hilang → VM-APP-01 **restart** otomatis di node lain (ping putus selama deteksi + boot; gladi: ±4,5 menit sampai web kembali). |
 | 4 | Site A Disaster | Laptop: `-Step Isolate` (putus link + matikan DC-01, HV-NODE-01/02), lalu HV-DRC-01: `-Step Failover`, kemudian `-Step Commit` | SCVMM-01 / DC-02: `ping 10.20.20.100` | Site A padam, Site B tetap hidup, VM-APP-01 boot di HV-DRC-01 dengan IP 10.20.20.100. |
 
 > **Urutan penting:** Uji 2 memindahkan VM-APP-01 ke HV-NODE-02. Di Uji 3, matikan node yang
@@ -22,6 +22,10 @@ sehingga lab bisa dipakai lagi untuk rekaman. `-Commit` mengunci failover (tidak
 > `Get-VMReplication -VMName VM-APP-01` harus menunjukkan **Health = Normal**. Jika Warning/Critical
 > (misalnya perlu resinkronisasi setelah crash), jalankan `Resume-VMReplication -VMName VM-APP-01 -Resynchronize`
 > dan tunggu sampai Normal. Tanpa ini, replika di HV-DRC-01 bisa tertinggal dan Uji 4 gagal atau memakai data lama.
+
+> **Tips jendela PowerShell:** jangan klik di dalam jendela konsol saat skrip berjalan. Jika *QuickEdit Mode*
+> aktif, klik memulai seleksi (judul jendela menjadi "Select ...") dan skrip berhenti sampai Anda menekan Esc.
+> Matikan lewat klik kanan judul jendela → Properties → Options → hapus centang QuickEdit Mode.
 
 ## Kenapa hasilnya berbeda (bahan penjelasan)
 
@@ -53,6 +57,20 @@ sehingga lab bisa dipakai lagi untuk rekaman. `-Commit` mengunci failover (tidak
 Connect-VMNetworkAdapter -VMName RTR-01 -Name SiteA -SwitchName vSW-SiteA
 Start-VM -Name DC-01, HV-NODE-01, HV-NODE-02
 ```
+
+Setelah Site A menyala lagi, replikasi biasanya **tidak langsung sehat**. Di gladi, status di node pemilik
+VM-APP-01 menjadi `Error`/`WaitingForStartResynchronize` (Health `Critical`), lalu perlu dilanjutkan dan
+diresinkronisasi sebelum kembali `Replicating`/`Normal`:
+
+```powershell
+# Di node pemilik VM-APP-01 (cek: Get-ClusterGroup VM-APP-01)
+Get-VMReplication -VMName VM-APP-01                       # lihat State dan Health
+Resume-VMReplication -VMName VM-APP-01                    # jika State = Error atau Suspended
+Resume-VMReplication -VMName VM-APP-01 -Resynchronize     # jika State = WaitingForStartResynchronize
+# Jika State = Resynchronizing: cukup tunggu. Ulangi Get-VMReplication sampai Replicating / Normal.
+```
+
+Hal yang sama terjadi setelah Uji 3 (node crash): cek dan pulihkan replikasi dengan cara di atas sebelum Uji 4.
 
 Setelah Unplanned Failover, VM-APP-01 berjalan di HV-DRC-01. Saat Site A menyala lagi, cluster bisa
 ikut menyalakan VM-APP-01 lama di Site A; matikan dulu salinan itu (`Stop-ClusterGroup VM-APP-01`)

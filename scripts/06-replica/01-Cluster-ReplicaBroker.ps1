@@ -12,16 +12,16 @@
 #>
 
 $ErrorActionPreference = 'Stop'
-$cluster = 'CLU-SITEA'
+$cluster = 'CLU-SITEA'   # hanya untuk keterangan; perintah memakai cluster lokal (tidak bergantung DNS)
 $broker  = 'CLU-SITEA-RB'
 
-if (-not (Get-ClusterGroup -Cluster $cluster -Name $broker -ErrorAction SilentlyContinue)) {
-    Add-ClusterServerRole -Cluster $cluster -Name $broker -StaticAddress '10.10.10.31' | Out-Null
+if (-not (Get-ClusterGroup -Name $broker -ErrorAction SilentlyContinue)) {
+    Add-ClusterServerRole -Name $broker -StaticAddress '10.10.10.31' | Out-Null
 
-    Add-ClusterResource -Cluster $cluster -Name 'Virtual Machine Replication Broker' `
+    Add-ClusterResource -Name 'Virtual Machine Replication Broker' `
         -Type 'Virtual Machine Replication Broker' -Group $broker | Out-Null
-    Add-ClusterResourceDependency -Cluster $cluster -Resource 'Virtual Machine Replication Broker' -Provider $broker | Out-Null
+    Add-ClusterResourceDependency -Resource 'Virtual Machine Replication Broker' -Provider $broker | Out-Null
 }
 
-Start-ClusterGroup -Cluster $cluster -Name $broker | Out-Null
-Get-ClusterGroup -Cluster $cluster -Name $broker | Format-Table Name, State, OwnerNode
+Start-ClusterGroup -Name $broker | Out-Null
+Get-ClusterGroup -Name $broker | Format-Table Name, State, OwnerNode

@@ -32,7 +32,7 @@ Add-VMDvdDrive  -VMName $name -Path $IsoPath
 Set-VMFirmware  -VMName $name -FirstBootDevice (Get-VMDvdDrive -VMName $name)
 Set-VM          -VMName $name -AutomaticCheckpointsEnabled $false
 
-Add-ClusterVirtualMachineRole -Cluster 'CLU-SITEA' -VMName $name | Out-Null
+Add-ClusterVirtualMachineRole -VMName $name   # cluster lokal | Out-Null
 Start-VM -Name $name
 
 Write-Host "$name dibuat dan dijadikan peran HA. Lanjutkan instalasi Alpine lewat VMConnect," -ForegroundColor Green

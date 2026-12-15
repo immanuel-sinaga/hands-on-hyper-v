@@ -6,7 +6,7 @@
 .DESCRIPTION
     Sebelum menjalankan: di DC-01 jalankan  ping -t 10.10.10.21
     (atau dari laptop jika laptop masih punya IP 10.10.10.254 dari Build-Lab.ps1).
-    Hasil yang diharapkan: trafik pindah ke Uplink-2. Wajar 1-2 paket ICMP hilang saat
+    Hasil yang diharapkan: trafik pindah ke Uplink-2. 0-2 paket ICMP bisa hilang saat
     link-state terdeteksi.
 
 .NOTES

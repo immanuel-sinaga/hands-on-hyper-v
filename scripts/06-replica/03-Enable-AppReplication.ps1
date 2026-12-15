@@ -13,7 +13,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $vm    = 'VM-APP-01'
-$owner = (Get-ClusterGroup -Cluster 'CLU-SITEA' -Name $vm).OwnerNode.Name
+$owner = (Get-ClusterGroup -Name $vm).OwnerNode.Name   # cluster lokal
 
 Enable-VMReplication -ComputerName $owner -VMName $vm `
     -ReplicaServerName 'HV-DRC-01.vdc.lab' `
