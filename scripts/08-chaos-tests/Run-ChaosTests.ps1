@@ -103,6 +103,20 @@ function Get-AppOwner([string]$ViaNode) {
     }
 }
 
+# Dijalankan DI DALAM node pemilik. Hanya bertindak pada status yang memang butuh tindakan;
+# saat sedang berjalan (Resynchronizing, InitialReplicationInProgress) cukup ditunggu.
+function Repair-Replication {
+    $r = Get-VMReplication -VMName 'VM-APP-01'
+    $state = "$($r.State)"
+    try {
+        switch -Regex ($state) {
+            '^WaitingForStartResynchronize$' { Resume-VMReplication -VMName 'VM-APP-01' -Resynchronize; "resinkronisasi dimulai" }
+            '^(Suspended|Error|ResynchronizeSuspended)$' { Resume-VMReplication -VMName 'VM-APP-01'; "replikasi dilanjutkan dari $state" }
+            default { "menunggu ($state)" }
+        }
+    } catch { "tindakan untuk $state gagal, dicoba lagi nanti: $($_.Exception.Message)" }
+}
+
 function Get-RunningNode { $Nodes | Where-Object { (Get-VM -Name $_).State -eq 'Running' } | Select-Object -First 1 }
 
 # Ping dari laptop di latar belakang: satu ping per detik, timeout 1 dtk.
@@ -214,12 +228,7 @@ if (4 -in $Tests) {
         $rep = Invoke-VM $owner { Get-VMReplication -VMName 'VM-APP-01' | Select-Object @{n='State';e={"$($_.State)"}}, @{n='Health';e={"$($_.Health)"}} }
         Write-Step "replikasi di ${owner}: State=$($rep.State) Health=$($rep.Health)"
         if ("$($rep.Health)" -eq 'Normal' -and "$($rep.State)" -eq 'Replicating') { $healthy = $true; break }
-        if ("$($rep.State)" -match 'Resynchron|Suspended|Error|Critical|Paused' -or "$($rep.Health)" -eq 'Critical') {
-            Invoke-VM $owner {
-                $r = Get-VMReplication -VMName 'VM-APP-01'
-                if ("$($r.State)" -match 'Resynchron') { Resume-VMReplication -VMName 'VM-APP-01' -Resynchronize } else { Resume-VMReplication -VMName 'VM-APP-01' }
-            }
-        }
+        Invoke-VM $owner ${function:Repair-Replication} | ForEach-Object { Write-Step "  $_" }
         Start-Sleep 30
     }
     if (-not $healthy) { throw 'Replikasi tidak kembali Normal dalam 25 menit; Uji 4 tidak dijalankan.' }
@@ -279,10 +288,7 @@ if ($n -eq 2 -and "$($g.State)" -ne 'Online') { Start-ClusterGroup -Name 'VM-APP
         while (-not $healthy -and ((Get-Date) - $t3).TotalMinutes -lt 25) {
             $rep = Invoke-VM $owner { Get-VMReplication -VMName 'VM-APP-01' | Select-Object @{n='State';e={"$($_.State)"}}, @{n='Health';e={"$($_.Health)"}} }
             if ("$($rep.Health)" -eq 'Normal' -and "$($rep.State)" -eq 'Replicating') { $healthy = $true; break }
-            Invoke-VM $owner {
-                $r = Get-VMReplication -VMName 'VM-APP-01'
-                try { if ("$($r.State)" -match 'Resynchron') { Resume-VMReplication -VMName 'VM-APP-01' -Resynchronize } else { Resume-VMReplication -VMName 'VM-APP-01' } } catch { }
-            }
+            Invoke-VM $owner ${function:Repair-Replication} | ForEach-Object { Write-Step "  $_" }
             Start-Sleep 30
         }
         Add-Result 'Pemulihan Site A' ($ok -and $web -and $healthy) "cluster 2 node Up + VM-APP-01 Online: $ok; web 10.10.10.100: $web; replikasi Normal: $healthy"
