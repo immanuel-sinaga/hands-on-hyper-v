@@ -36,9 +36,9 @@
 param(
     [Parameter(Mandatory)] [string]$WindowsIsoPath,
     [Parameter(Mandatory)] [string]$AlpineIsoPath,
-    [string]$LabPath = 'D:\HyperV-Lab',
+    [string]$LabPath = 'C:\HyperV-Lab',
     [int]$StartPhase = 1,
-    [string]$TimeZone = 'SE Asia Standard Time'
+    [string]$TimeZone = 'SE Asia Standard Time'   # WIB (UTC+07:00 Bangkok, Hanoi, Jakarta)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,7 +50,19 @@ $FilePort    = 8080
 # ---------------------------------------------------------------- password & kredensial
 $sec = Read-Host -AsSecureString 'Password lab (min. 8 karakter, huruf besar+kecil+angka; dipakai untuk SEMUA akun)'
 $Pw  = [Net.NetworkCredential]::new('', $sec).Password
-if ($Pw.Length -lt 8) { throw 'Password terlalu pendek.' }
+# Aturan default domain baru: min. 7 karakter dan 3 dari 4 jenis (besar, kecil, angka, simbol). Dipakai 8.
+$kinds = @('[A-Z]', '[a-z]', '[0-9]', '[^A-Za-z0-9]' | Where-Object { $Pw -cmatch $_ }).Count
+if ($Pw.Length -lt 8 -or $kinds -lt 3) { throw 'Password minimal 8 karakter dengan 3 dari: huruf besar, huruf kecil, angka, simbol.' }
+
+# ---------------------------------------------------------------- pemeriksaan awal
+foreach ($f in $WindowsIsoPath, $AlpineIsoPath) { if (-not (Test-Path $f)) { throw "File tidak ditemukan: $f" } }
+if ($StartPhase -le 2) {
+    $otherNat = Get-NetNat -ErrorAction SilentlyContinue | Where-Object Name -ne 'LabTempNat'
+    if ($otherNat) { throw "Sudah ada NAT lain di laptop ($($otherNat.Name -join ', ')). Windows hanya mendukung satu; hapus dulu atau beri tahu saya." }
+}
+$drive = (Split-Path $LabPath -Qualifier).TrimEnd(':')
+$freeGB = [math]::Round((Get-PSDrive $drive).Free / 1GB)
+if ($StartPhase -le 1 -and $freeGB -lt 80) { throw "Ruang kosong di ${drive}: hanya $freeGB GB (butuh min. 80 GB)." }
 $LocalCred  = [pscredential]::new('.\Administrator', $sec)
 $DomainCred = [pscredential]::new('VDC\Administrator', $sec)
 
@@ -62,11 +74,16 @@ function Wait-VMReady {
     param([string]$VMName, [pscredential]$Cred, [int]$TimeoutMin = 30)
     $deadline = (Get-Date).AddMinutes($TimeoutMin)
     Write-Step "menunggu $VMName siap (PowerShell Direct, $($Cred.UserName))..."
+    $tries = 0
     while ((Get-Date) -lt $deadline) {
         try {
             Invoke-Command -VMName $VMName -Credential $Cred -ScriptBlock { $env:COMPUTERNAME } -ErrorAction Stop | Out-Null
             return
-        } catch { Start-Sleep -Seconds 15 }
+        } catch {
+            # Error yang sama terus-menerus (mis. "credential is invalid" padahal VM sudah lama hidup) = cek password.
+            if ((++$tries % 8) -eq 0) { Write-Host "    belum siap: $($_.Exception.Message)" -ForegroundColor DarkGray }
+            Start-Sleep -Seconds 15
+        }
     }
     throw "$VMName tidak bisa dihubungi dengan $($Cred.UserName) dalam $TimeoutMin menit."
 }
@@ -165,7 +182,7 @@ function New-UnattendXml([string]$ComputerName) {
       <UserAccounts>
         <AdministratorPassword><Value>$p</Value><PlainText>true</PlainText></AdministratorPassword>
       </UserAccounts>
-      <OOBE><HideEULAPage>true</HideEULAPage><SkipMachineOOBE>true</SkipMachineOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
+      <OOBE><HideEULAPage>true</HideEULAPage><HideLocalAccountScreen>true</HideLocalAccountScreen><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
     </component>
   </settings>
 </unattend>
