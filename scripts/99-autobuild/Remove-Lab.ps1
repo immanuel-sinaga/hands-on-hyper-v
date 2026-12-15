@@ -38,6 +38,11 @@ if ($LabPath.Length -le 3 -or $LabPath -eq $env:SystemRoot -or $LabPath -eq $env
 $VmNames  = 'RTR-01', 'DC-01', 'HV-NODE-01', 'HV-NODE-02', 'DC-02', 'HV-DRC-01', 'SCVMM-01'
 $Switches = 'vSW-SiteA', 'vSW-SiteB'
 
+# Pengaman kedua: folder hanya dihapus jika memang berisi folder lab (Golden atau folder VM lab).
+if ((Test-Path $LabPath) -and -not (@('Golden') + $VmNames | Where-Object { Test-Path (Join-Path $LabPath $_) })) {
+    throw "$LabPath tidak terlihat seperti folder lab (tidak ada Golden\ atau folder VM lab di dalamnya). Tidak ada yang dihapus."
+}
+
 function Test-UnderLab([string]$p) { $p -and ([IO.Path]::GetFullPath($p)).StartsWith("$LabPath\", [StringComparison]::OrdinalIgnoreCase) }
 
 # ---------------------------------------------------------------- daftar yang akan dihapus
