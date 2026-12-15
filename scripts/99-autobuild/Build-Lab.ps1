@@ -459,7 +459,7 @@ if ($StartPhase -le 7) {
     Write-Step 'validasi + buat cluster (5-15 menit)...'
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -Body @'
 $nodes = 'HV-NODE-01', 'HV-NODE-02'
-Test-Cluster -Node $nodes -Include 'Inventory', 'Network', 'System Configuration', 'Storage', 'Hyper-V Configuration' -WarningAction SilentlyContinue | Out-Null
+Test-Cluster -Node $nodes -WarningAction SilentlyContinue | Out-Null
 if (-not (Get-Cluster -Name CLU-SITEA -ErrorAction SilentlyContinue)) {
     New-Cluster -Name CLU-SITEA -Node $nodes -StaticAddress 10.10.10.30 -NoStorage -WarningAction SilentlyContinue | Out-Null
 }

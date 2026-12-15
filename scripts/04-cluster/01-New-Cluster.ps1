@@ -27,7 +27,7 @@ Get-Disk | Where-Object { $_.BusType -eq 'iSCSI' -and $_.PartitionStyle -eq 'RAW
 }
 
 # --- Validasi (laporan HTML disimpan di %TEMP%) ---
-Test-Cluster -Node $nodes -Include 'Inventory', 'Network', 'System Configuration', 'Storage', 'Hyper-V Configuration'
+Test-Cluster -Node $nodes
 
 # --- Buat cluster tanpa storage, lalu tambah disk secara eksplisit ---
 if (-not (Get-Cluster -Name $cluster -ErrorAction SilentlyContinue)) {

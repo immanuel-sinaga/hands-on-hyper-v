@@ -48,6 +48,8 @@ foreach ($vm in $vms) {
     $vmDir = Join-Path $LabPath $name
     New-Item -ItemType Directory -Path $vmDir -Force | Out-Null
     $osDisk = Join-Path $vmDir "$name-OS.vhdx"
+    # Sisa percobaan yang gagal (disk ada, VM tidak): hapus agar bisa dibuat ulang.
+    Get-ChildItem $vmDir -Filter '*.vhdx' -ErrorAction SilentlyContinue | Remove-Item -Force
 
     if ($vm.Os -eq 'Windows') {
         New-VHD -Path $osDisk -ParentPath $GoldenVhdPath -Differencing | Out-Null
@@ -61,7 +63,9 @@ foreach ($vm in $vms) {
         New-VHD -Path $osDisk -SizeBytes 4GB -Dynamic | Out-Null
     }
 
-    New-VM -Name $name -Generation 2 -MemoryStartupBytes $vm.Ram -VHDPath $osDisk -Path $LabPath -NoNetwork | Out-Null
+    New-VM -Name $name -Generation 2 -MemoryStartupBytes $vm.Ram -VHDPath $osDisk -Path $LabPath | Out-Null
+    # New-VM selalu membuat satu adapter jaringan; dihapus karena adapter bernama ditambahkan di bawah.
+    Get-VMNetworkAdapter -VMName $name | Remove-VMNetworkAdapter
     Set-VMProcessor -VMName $name -Count $vm.Cpu
     Set-VM -VMName $name -AutomaticCheckpointsEnabled $false
 
