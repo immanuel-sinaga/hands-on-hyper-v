@@ -18,4 +18,4 @@ foreach ($name in $switches) {
     Write-Host "Switch $name dibuat." -ForegroundColor Green
 }
 
-Get-VMSwitch -Name $switches | Format-Table Name, SwitchType
+$switches | ForEach-Object { Get-VMSwitch -Name $_ } | Format-Table Name, SwitchType   # -Name hanya menerima satu nama
