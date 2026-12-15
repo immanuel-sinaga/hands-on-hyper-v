@@ -196,6 +196,33 @@ $HvHosts = @(
     @{ Name = 'HV-DRC-01';  IP = '10.20.20.21'; GW = '10.20.20.1'; DNS = '10.20.20.10', '10.10.10.10' }
 )
 
+# Pastikan SET-vSwitch + IP host ada (pernah hilang sekali di HV-NODE-01 setelah restart; penyebab belum diketahui).
+function Confirm-HostNetwork {
+    param([hashtable]$H)
+    $r = Invoke-VM $H.Name $DomainCred {
+        param($ip, $gw, [string[]]$dns)
+        $fixed = $false
+        if (-not (Get-VMSwitch -Name 'SET-vSwitch' -ErrorAction SilentlyContinue)) {
+            New-VMSwitch -Name 'SET-vSwitch' -NetAdapterName 'Uplink-1', 'Uplink-2' -EnableEmbeddedTeaming $true -AllowManagementOS $true | Out-Null
+            Start-Sleep 20; $fixed = $true
+        }
+        $a = 'vEthernet (SET-vSwitch)'
+        if (-not (Get-NetIPAddress -InterfaceAlias $a -IPAddress $ip -ErrorAction SilentlyContinue)) {
+            Set-NetIPInterface -InterfaceAlias $a -Dhcp Disabled
+            Get-NetIPAddress -InterfaceAlias $a -AddressFamily IPv4 -ErrorAction SilentlyContinue | Remove-NetIPAddress -Confirm:$false
+            Get-NetRoute -InterfaceAlias $a -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false
+            New-NetIPAddress -InterfaceAlias $a -IPAddress $ip -PrefixLength 24 -DefaultGateway $gw | Out-Null
+            Set-DnsClientServerAddress -InterfaceAlias $a -ServerAddresses $dns
+            Start-Sleep 10; $fixed = $true
+        }
+        $ok = $false
+        for ($i = 0; $i -lt 12 -and -not $ok; $i++) { $ok = Test-Connection $gw -Count 1 -Quiet -ErrorAction SilentlyContinue; if (-not $ok) { Start-Sleep 5 } }
+        [pscustomobject]@{ Fixed = $fixed; Reachable = $ok }
+    } -ArgumentList $H.IP, $H.GW, $H.DNS
+    if ($r.Fixed) { Write-Warning "$($H.Name): SET-vSwitch/IP hilang dan dibuat ulang." }
+    if (-not $r.Reachable) { throw "$($H.Name): gateway $($H.GW) tidak bisa di-ping setelah cek jaringan." }
+}
+
 # ================================================================= FASE 1
 if ($StartPhase -le 1) {
     Write-Phase 1 'Golden Image, switch, VM'
@@ -438,9 +465,12 @@ if ($StartPhase -le 6) {
         }
         foreach ($l in $luns) { Add-IscsiVirtualDiskTargetMapping -TargetName 'CLU-SITEA' -Path $l.P -ErrorAction SilentlyContinue }
     }
-    foreach ($n in 'HV-NODE-01', 'HV-NODE-02') {
+    foreach ($h in $HvHosts | Where-Object { $_.Name -ne 'HV-DRC-01' }) {
+        $n = $h.Name
+        Confirm-HostNetwork $h
         $need = Invoke-VM $n $DomainCred { if (-not (Get-WindowsFeature Multipath-IO).Installed) { Install-WindowsFeature Multipath-IO | Out-Null; $true } else { $false } }
         if ($need) { Restart-VMGuest -VMName $n -WaitCred $DomainCred }
+        Confirm-HostNetwork $h
         Invoke-VM $n $DomainCred {
             $ErrorActionPreference = 'Stop'
             Enable-MSDSMAutomaticClaim -BusType iSCSI | Out-Null
@@ -456,6 +486,7 @@ if ($StartPhase -le 6) {
 # ================================================================= FASE 7
 if ($StartPhase -le 7) {
     Write-Phase 7 'Cluster CLU-SITEA'
+    foreach ($h in $HvHosts) { Confirm-HostNetwork $h }
     Invoke-VM 'HV-NODE-01' $DomainCred {
         Get-Disk | Where-Object { $_.BusType -eq 'iSCSI' -and $_.PartitionStyle -eq 'RAW' } | ForEach-Object {
             $label = if ($_.Size -le 2GB) { 'Quorum' } else { 'CSV01' }
@@ -571,6 +602,7 @@ Start-ClusterGroup -Cluster CLU-SITEA -Name 'VM-APP-01' | Out-Null
 # ================================================================= FASE 9
 if ($StartPhase -le 9) {
     Write-Phase 9 'Hyper-V Replica'
+    foreach ($h in $HvHosts) { Confirm-HostNetwork $h }
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -Body @'
 if (-not (Get-ClusterGroup -Cluster CLU-SITEA -Name 'CLU-SITEA-RB' -ErrorAction SilentlyContinue)) {
     Add-ClusterServerRole -Cluster CLU-SITEA -Name 'CLU-SITEA-RB' -StaticAddress 10.10.10.31 | Out-Null
