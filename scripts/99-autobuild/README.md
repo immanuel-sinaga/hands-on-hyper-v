@@ -14,4 +14,5 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 - Dua kali skrip berhenti dan menampilkan 3 baris untuk diketik di konsol Alpine (RTR-01, VM-APP-01).
 - Gagal di tengah? Perbaiki, lalu ulangi dengan `-StartPhase <n>` (nomor fase tercetak di layar).
 - Sementara: laptop mendapat IP 10.10.10.254 + NAT agar VM-APP-01 bisa mengunduh paket. NAT dihapus di fase 10.
-- Folder VM default `C:\HyperV-Lab` (ubah dengan `-LabPath`). Hapus lab: matikan & hapus VM, lalu folder itu.
+- Folder VM default `C:\HyperV-Lab` (ubah dengan `-LabPath`).
+- Hapus seluruh lab: `.\Remove-Lab.ps1` (minta konfirmasi `HAPUS`; `-KeepGolden` menyimpan Golden Image, `-RestoreNATNetwork` membuat lagi NAT lama 192.168.10.0/24).
