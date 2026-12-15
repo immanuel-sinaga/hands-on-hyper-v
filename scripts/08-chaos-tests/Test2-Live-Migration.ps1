@@ -18,13 +18,14 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$group = Get-ClusterGroup -Cluster 'CLU-SITEA' -Name 'VM-APP-01'
+# Cluster lokal (node ini anggotanya): tidak bergantung pada DNS untuk nama CLU-SITEA.
+$group = Get-ClusterGroup -Name 'VM-APP-01'
 
 if (-not $TargetNode) {
-    $TargetNode = (Get-ClusterNode -Cluster 'CLU-SITEA' | Where-Object Name -ne $group.OwnerNode.Name | Select-Object -First 1).Name
+    $TargetNode = (Get-ClusterNode | Where-Object Name -ne $group.OwnerNode.Name | Select-Object -First 1).Name
 }
 
 Write-Host "VM-APP-01: $($group.OwnerNode.Name) -> $TargetNode (Live)" -ForegroundColor Cyan
-Move-ClusterVirtualMachineRole -Cluster 'CLU-SITEA' -Name 'VM-APP-01' -Node $TargetNode -MigrationType Live
+Move-ClusterVirtualMachineRole -Name 'VM-APP-01' -Node $TargetNode -MigrationType Live
 
-Get-ClusterGroup -Cluster 'CLU-SITEA' -Name 'VM-APP-01' | Format-Table Name, OwnerNode, State
+Get-ClusterGroup -Name 'VM-APP-01' | Format-Table Name, OwnerNode, State

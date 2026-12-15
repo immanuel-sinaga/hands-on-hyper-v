@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Sebelum menjalankan: di DC-01 jalankan  ping -t 10.10.10.21
-    (laptop tidak punya IP di subnet lab, jadi ping harus dari VM di dalam lab).
+    (atau dari laptop jika laptop masih punya IP 10.10.10.254 dari Build-Lab.ps1).
     Hasil yang diharapkan: trafik pindah ke Uplink-2. Wajar 1-2 paket ICMP hilang saat
     link-state terdeteksi.
 

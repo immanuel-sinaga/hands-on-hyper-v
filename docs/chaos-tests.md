@@ -34,10 +34,11 @@ Keempat uji ini adalah klimaks video. Jalankan berurutan, dan lakukan gladi resi
 ## Gladi resik wajib
 
 - **Uji 4 / IP failover:** pastikan `hv_set_ifconfig` di VM-APP-01 benar-benar mengubah IP.
-  Cara aman: *Test Failover* di HV-DRC-01 (membuat salinan VM sementara tanpa mengganggu replikasi):
-  `Start-VMFailover -VMName VM-APP-01 -AsTest` lalu nyalakan VM "VM-APP-01 - Test",
-  cek `/var/log/hv_set_ifconfig.log`, kemudian `Stop-VMFailover -VMName VM-APP-01`.
-  Jika gagal, siapkan pengalihan IP manual di konsol (rencana cadangan di blueprint).
+  Jalankan dari laptop: `scripts/08-chaos-tests/Test0-TestFailover.ps1`. Skrip membuat *Test Failover*
+  di HV-DRC-01 (VM uji sementara, replikasi tidak terganggu), menyambungkan NIC VM uji ke SET-vSwitch,
+  menunggu IP yang dilaporkan VM uji, lalu menghapus VM uji. LULUS jika IP berisi 10.20.20.100.
+  Jika GAGAL, VM uji dibiarkan menyala: cek `/var/log/hv_set_ifconfig.log` di konsolnya, lalu
+  `Stop-VMFailover -VMName VM-APP-01` di HV-DRC-01. Siapkan pengalihan IP manual sebagai cadangan.
 - **RAM node 3 GB:** cek RAM bebas di node dengan PerfMon counter
   `Hyper-V Dynamic Memory Balancer\Available Memory`, bukan Task Manager.
 
