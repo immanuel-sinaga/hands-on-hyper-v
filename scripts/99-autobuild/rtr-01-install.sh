@@ -40,7 +40,7 @@ iface $B inet static
     address 10.20.20.1
     netmask 255.255.255.0
 "
-DNSOPTS="-n 1.1.1.1"
+DNSOPTS="-d vdc.lab -n 1.1.1.1"
 TIMEZONEOPTS=UTC
 PROXYOPTS=none
 APKREPOSOPTS="-1 -c"
