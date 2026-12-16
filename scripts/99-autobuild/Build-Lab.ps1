@@ -16,29 +16,50 @@
       5  HV-NODE-01/02, HV-DRC-01: role Hyper-V, SET, join domain; SCVMM-01: join domain
       6  iSCSI Target (DC-01) + initiator (kedua node)
       7  Cluster CLU-SITEA + witness + CSV
-      8  VM-APP-01 di cluster (ketik 3 baris di konsolnya)
-      9  Replica Broker, Replica Server, replikasi VM-APP-01, IP failover
-     10  Bersihkan NAT/server file sementara, ringkasan
+      8  SCVMM-01: media instalasi (disiapkan di laptop), ADK + WinPE, SQL Server 2022 + max memory
+      9  SCVMM 2025 (akun layanan VDC\svc-vmm, DKM CN=VMMDKM)
+     10  CLU-SITEA + HV-DRC-01 ditambahkan ke VMM (Run As VDC\svc-vmmhost), SEBELUM ada VM di cluster
+     11  VM-APP-01 di cluster (ketik 3 baris di konsolnya)
+     12  Replica Broker, Replica Server, replikasi VM-APP-01, IP failover
+     13  Bersihkan NAT/server file sementara, verifikasi, ringkasan
 
-    SCVMM (SQL + VMM) TIDAK diinstal: tidak dibutuhkan untuk uji chaos. SCVMM-01 hanya join domain.
+    Fase 8-10 dilewati dengan -SkipSCVMM (SCVMM-01 hanya join domain).
+    Urutan dibuat agar masalah tidak terjadi, bukan diperbaiki sesudahnya:
+      - Host dikelola dengan akun VDC\svc-vmmhost; VMM menolak akun layanannya sendiri (Error ID 10421).
+      - Saat host ditambahkan, VMM menulis daftar perangkat MPIO dan meng-claim disk (butuh restart, bisa
+        mengganggu workload). Daftar itu sudah diisi di fase 6 SEBELUM disk iSCSI terhubung, dan cluster
+        ditambahkan ke VMM sebelum VM-APP-01 dibuat.
 
     Jika gagal di tengah, perbaiki penyebabnya lalu lanjutkan dengan -StartPhase <nomor fase>.
 
 .EXAMPLE
-    .\Build-Lab.ps1 -WindowsIsoPath C:\ISO\WS2025.iso -AlpineIsoPath C:\ISO\alpine-virt-x86_64.iso
+    .\Build-Lab.ps1 -WindowsIsoPath C:\ISO\WS2025.iso -AlpineIsoPath C:\ISO\alpine-virt-x86_64.iso `
+        -SqlIsoPath C:\ISO\SQLServer2022-x64-ENU.iso -VmmMediaPath C:\ISO\SCVMM_2025.zip `
+        -AdkSetupPath C:\ISO\adksetup.exe -AdkWinPESetupPath C:\ISO\adkwinpesetup.exe
+.EXAMPLE
+    .\Build-Lab.ps1 -WindowsIsoPath C:\ISO\WS2025.iso -AlpineIsoPath C:\ISO\alpine-virt-x86_64.iso -SkipSCVMM
 .EXAMPLE
     .\Build-Lab.ps1 -WindowsIsoPath C:\ISO\WS2025.iso -AlpineIsoPath C:\ISO\alpine-virt-x86_64.iso -StartPhase 6
 .NOTES
     Hanya untuk lab. Satu password dipakai untuk semua akun (Administrator lokal, VDC\Administrator,
     DSRM, VDC\svc-vmm, VDC\svc-vmmhost). Password diminta saat skrip berjalan dan disimpan di file sementara di dalam VM
     hanya selama tugas terjadwal berjalan.
+    Media SCVMM: -VmmMediaPath boleh folder hasil ekstrak atau .zip yang berisi setup.exe +
+    amd64\Setup\VMServer.ini. Layout offline ADK/WinPE diunduh di laptop (butuh internet) ke -CachePath.
 #>
 param(
     [Parameter(Mandatory)] [string]$WindowsIsoPath,
     [Parameter(Mandatory)] [string]$AlpineIsoPath,
     [string]$LabPath = 'C:\HyperV-Lab',
     [int]$StartPhase = 1,
-    [string]$TimeZone = 'SE Asia Standard Time'   # WIB (UTC+07:00 Bangkok, Hanoi, Jakarta)
+    [string]$TimeZone = 'SE Asia Standard Time',  # WIB (UTC+07:00 Bangkok, Hanoi, Jakarta)
+    # SCVMM (fase 8-10). Wajib kecuali -SkipSCVMM.
+    [string]$SqlIsoPath,                          # SQL Server 2022 (Evaluation), ISO
+    [string]$VmmMediaPath,                        # SCVMM 2025: folder hasil ekstrak atau .zip
+    [string]$AdkSetupPath,                        # adksetup.exe (ADK Windows 11 / Server 2025)
+    [string]$AdkWinPESetupPath,                   # adkwinpesetup.exe (WinPE add-on yang sama versinya)
+    [string]$CachePath = 'C:\HyperV-Media',       # layout ADK/WinPE + media VMM (tidak dihapus Remove-Lab)
+    [switch]$SkipSCVMM
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,6 +67,15 @@ $ScriptsRoot = Split-Path $PSScriptRoot -Parent           # ...\scripts
 $GoldenVhd   = Join-Path $LabPath 'Golden\WS2025-Golden.vhdx'
 $LaptopIP    = '10.10.10.254'
 $FilePort    = 8080
+$VmmVM       = 'SCVMM-01'
+$MediaVhd    = Join-Path $LabPath "$VmmVM\$VmmVM-Media.vhdx"
+$MediaLabel  = 'LabMedia'
+$DkmDn       = 'CN=VMMDKM,DC=vdc,DC=lab'
+$WithSCVMM   = -not $SkipSCVMM
+# Daftar perangkat MPIO yang ditulis VMM saat host ditambahkan (diamati 16-12-2026 pada VMM 2025).
+# Diisi di fase 6 sebelum disk iSCSI terhubung (learn.microsoft.com/system-center/vmm/hyper-v-mpio).
+$VmmMpioIds  = @('NETAPP|LUN', 'NETAPP|LUN C-Mode', 'EMC|SYMMETRIX', 'HP|HSV300', 'DGC|DISK', 'DGC|LUNZ', 'DGC|RAID 0',
+    'DGC|RAID 1', 'DGC|RAID 10', 'DGC|RAID 3', 'DGC|RAID 5', 'DGC|VRAID', '3PARdata|VV', 'EQLOGIC_|100E-00', 'IBM|2145')
 
 # ---------------------------------------------------------------- password & kredensial
 $sec = Read-Host -AsSecureString 'Password lab (min. 8 karakter, huruf besar+kecil+angka; dipakai untuk SEMUA akun)'
@@ -56,6 +86,37 @@ if ($Pw.Length -lt 8 -or $kinds -lt 3) { throw 'Password minimal 8 karakter deng
 
 # ---------------------------------------------------------------- pemeriksaan awal
 foreach ($f in $WindowsIsoPath, $AlpineIsoPath) { if (-not (Test-Path $f)) { throw "File tidak ditemukan: $f" } }
+# Media SCVMM diperiksa di awal agar kesalahan muncul sebelum lab dibangun (bukan di tengah).
+$VmmSetupDir = $null
+if ($WithSCVMM -and $StartPhase -le 9) {
+    $miss = @{ SqlIsoPath = $SqlIsoPath; VmmMediaPath = $VmmMediaPath; AdkSetupPath = $AdkSetupPath; AdkWinPESetupPath = $AdkWinPESetupPath }.GetEnumerator() |
+        Where-Object { -not $_.Value -or -not (Test-Path $_.Value) } | ForEach-Object { "-$($_.Key)" }
+    if ($miss) { throw "Media SCVMM tidak ada/tidak ditemukan: $($miss -join ', '). Beri path-nya, atau pakai -SkipSCVMM." }
+    if ($Pw -match '"') { throw 'Password berisi tanda kutip ganda ("). Setup VMM menerima password lewat baris perintah; pakai password lain.' }
+    foreach ($e in $AdkSetupPath, $AdkWinPESetupPath) {
+        $v = (Get-Item $e).VersionInfo.ProductVersion
+        if ([version]($v -replace '[^0-9.].*$', '') -lt [version]'10.1.26100.0') {
+            throw "$(Split-Path $e -Leaf) versi ${v}: VMM 2025 butuh ADK untuk Windows 11 / Server 2025 (10.1.26100 atau lebih baru)."
+        }
+    }
+    # Media VMM: folder atau .zip; yang dipakai adalah folder berisi setup.exe + amd64\Setup\VMServer.ini.
+    $vmmRoot = $VmmMediaPath
+    if ((Get-Item $VmmMediaPath).PSIsContainer -eq $false) {
+        if ([IO.Path]::GetExtension($VmmMediaPath) -ne '.zip') { throw "-VmmMediaPath harus folder hasil ekstrak atau .zip (bukan $(Split-Path $VmmMediaPath -Leaf)). Jalankan installer pengekstraknya dulu." }
+        $vmmRoot = Join-Path $CachePath 'VMM'
+        if (-not (Test-Path "$vmmRoot\.extract-ok")) {
+            if (Test-Path $vmmRoot) { Remove-Item $vmmRoot -Recurse -Force }
+            New-Item $CachePath -ItemType Directory -Force | Out-Null
+            Write-Host "  > ekstrak $(Split-Path $VmmMediaPath -Leaf) ke $vmmRoot ..." -ForegroundColor Gray
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [IO.Compression.ZipFile]::ExtractToDirectory($VmmMediaPath, $vmmRoot)
+            Set-Content "$vmmRoot\.extract-ok" (Get-Date -Format s)
+        }
+    }
+    $VmmSetupDir = @(Get-ChildItem $vmmRoot -Recurse -Filter 'setup.exe' |
+        Where-Object { Test-Path (Join-Path $_.DirectoryName 'amd64\Setup\VMServer.ini') })[0].DirectoryName
+    if (-not $VmmSetupDir) { throw "Media SCVMM tidak berisi setup.exe + amd64\Setup\VMServer.ini: $VmmMediaPath" }
+}
 if ($StartPhase -le 2) {
     $otherNat = Get-NetNat -ErrorAction SilentlyContinue | Where-Object Name -ne 'LabTempNat'
     if ($otherNat) { throw "Sudah ada NAT lain di laptop ($($otherNat.Name -join ', ')). Windows hanya mendukung satu; hapus dulu atau beri tahu saya." }
@@ -103,10 +164,12 @@ function Restart-VMGuest {
 
 # Menjalankan skrip di dalam VM sebagai VDC\Administrator lewat tugas terjadwal (token logon penuh),
 # untuk perintah yang perlu menghubungi server lain (cluster, replikasi). Menghindari masalah "double hop".
+# -WithLabPassword: baris $LabPw = '<password>' disisipkan di awal skrip tugas (akun layanan VMM, Run As).
 function Invoke-VMAsDomainAdmin {
-    param([string]$VMName, [string]$Body, [int]$TimeoutMin = 45)
+    param([string]$VMName, [string]$Body, [int]$TimeoutMin = 45, [switch]$WithLabPassword)
     $sb = {
-        param($body, $pw, $timeoutMin)
+        param($body, $pw, $timeoutMin, $withPw)
+        if ($withPw) { $body = "`$LabPw = '" + ($pw -replace "'", "''") + "'`r`n" + $body }
         $dir = 'C:\LabTmp'; New-Item $dir -ItemType Directory -Force | Out-Null
         $id  = [guid]::NewGuid().ToString('N').Substring(0, 8)
         $ps  = "$dir\task-$id.ps1"; $log = "$dir\task-$id.log"
@@ -123,22 +186,63 @@ $body
 }
 "@
         Set-Content -Path $ps -Value $wrapped -Encoding UTF8
-        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps`""
-        Register-ScheduledTask -TaskName "Lab-$id" -Action $act -User 'VDC\Administrator' -Password $pw -RunLevel Highest | Out-Null
-        Start-ScheduledTask -TaskName "Lab-$id"
-        Start-Sleep -Seconds 5
-        $deadline = (Get-Date).AddMinutes($timeoutMin)
-        while ((Get-ScheduledTask -TaskName "Lab-$id").State -in 'Running', 'Queued') {
-            if ((Get-Date) -gt $deadline) { Stop-ScheduledTask -TaskName "Lab-$id"; break }
+        try {
+            $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps`""
+            Register-ScheduledTask -TaskName "Lab-$id" -Action $act -User 'VDC\Administrator' -Password $pw -RunLevel Highest | Out-Null
+            Start-ScheduledTask -TaskName "Lab-$id"
             Start-Sleep -Seconds 5
+            $deadline = (Get-Date).AddMinutes($timeoutMin)
+            while ((Get-ScheduledTask -TaskName "Lab-$id").State -in 'Running', 'Queued') {
+                if ((Get-Date) -gt $deadline) { Stop-ScheduledTask -TaskName "Lab-$id"; break }
+                Start-Sleep -Seconds 5
+            }
+            $res = (Get-ScheduledTaskInfo -TaskName "Lab-$id").LastTaskResult
+            Unregister-ScheduledTask -TaskName "Lab-$id" -Confirm:$false
+        } finally {
+            Remove-Item $ps -Force -ErrorAction SilentlyContinue
         }
-        $res = (Get-ScheduledTaskInfo -TaskName "Lab-$id").LastTaskResult
-        Unregister-ScheduledTask -TaskName "Lab-$id" -Confirm:$false
-        Remove-Item $ps -Force
         if (Test-Path $log) { Get-Content $log; Remove-Item $log -Force }
         if ($res -ne 0) { throw "Tugas gagal (kode $res). Lihat output di atas." }
     }
-    Invoke-VM -VMName $VMName -Cred $DomainCred -ScriptBlock $sb -ArgumentList $Body, $Pw, $TimeoutMin
+    Invoke-VM -VMName $VMName -Cred $DomainCred -ScriptBlock $sb -ArgumentList $Body, $Pw, $TimeoutMin, ([bool]$WithLabPassword)
+}
+
+# Proses tugas memuat PSModulePath saat mulai; setup VMM menambah folder modulnya sesudahnya. Disisipkan di
+# awal setiap tugas yang memakai modul VMM.
+$VmmModuleLine = "`$env:PSModulePath = (@(`$env:PSModulePath -split ';') + @([Environment]::GetEnvironmentVariable('PSModulePath', 'Machine') -split ';') | Where-Object { `$_ } | Select-Object -Unique) -join ';'; Import-Module VirtualMachineManager; Get-SCVMMServer -ComputerName `$env:COMPUTERNAME | Out-Null"
+
+function Get-FolderBytes([string]$p) { [long](Get-ChildItem $p -Recurse -File -Force | Measure-Object Length -Sum).Sum }
+
+# Disk media terpasang ke SCVMM-01 dan online di dalam VM; mengembalikan huruf drive-nya di dalam VM.
+function Get-GuestMediaDrive {
+    if (-not (Test-Path $MediaVhd)) { throw "Disk media belum dibuat ($MediaVhd). Jalankan dari fase 8." }
+    if (-not (Get-VMHardDiskDrive -VMName $VmmVM | Where-Object Path -eq $MediaVhd)) {
+        Add-VMHardDiskDrive -VMName $VmmVM -ControllerType SCSI -Path $MediaVhd
+        Start-Sleep -Seconds 5
+    }
+    [string](Invoke-VM $VmmVM $DomainCred {
+        param($label)
+        for ($i = 0; $i -lt 24; $i++) {
+            Update-HostStorageCache
+            # Kebijakan SAN Windows Server membuat disk SCSI baru offline; nyalakan (disk OS tidak disentuh).
+            Get-Disk | Where-Object { -not $_.IsBoot -and -not $_.IsSystem -and $_.IsOffline } | Set-Disk -IsOffline $false
+            $v = @(Get-Volume -FileSystemLabel $label -ErrorAction SilentlyContinue)[0]
+            if ($v) {
+                if (-not $v.DriveLetter) { Get-Partition -Volume $v | Add-PartitionAccessPath -AssignDriveLetter; $v = @(Get-Volume -FileSystemLabel $label)[0] }
+                return [string]$v.DriveLetter
+            }
+            Start-Sleep 5
+        }
+        throw "Volume berlabel $label tidak muncul di dalam VM."
+    } -ArgumentList $MediaLabel)
+}
+
+function Remove-GuestMedia {
+    $d = Get-VMHardDiskDrive -VMName $VmmVM | Where-Object Path -eq $MediaVhd
+    if ($d) {
+        Invoke-VM $VmmVM $DomainCred { param($l) Get-Volume -FileSystemLabel $l -ErrorAction SilentlyContinue | Get-Partition | Get-Disk | Set-Disk -IsOffline $true } -ArgumentList $MediaLabel
+        $d | Remove-VMHardDiskDrive
+    }
 }
 
 # Bagian umum untuk setiap VM Windows: IP statis + izinkan ping + matikan Server Manager saat logon.
@@ -489,23 +593,18 @@ if ($StartPhase -le 6) {
         if ($need) { Restart-VMGuest -VMName $n -WaitCred $DomainCred }
         Confirm-HostNetwork $h
         Invoke-VM $n $DomainCred {
+            param([string[]]$ids)
             $ErrorActionPreference = 'Stop'
             Enable-MSDSMAutomaticClaim -BusType iSCSI | Out-Null
-            # Isi dulu daftar perangkat MPIO yang nanti ditambahkan SCVMM (lihat 02-storage\02-Node-iSCSI-Initiator.ps1).
-            # Jika VMM menambahkannya saat CSV sudah dipakai, jalur iSCSI diputus-sambung dan CSV/VM macet.
-            $vmmIds = @(
-            @('NETAPP', 'LUN'), @('NETAPP', 'LUN C-Mode'), @('EMC', 'SYMMETRIX'), @('HP', 'HSV300'),
-            @('DGC', 'DISK'), @('DGC', 'LUNZ'), @('DGC', 'RAID 0'), @('DGC', 'RAID 1'), @('DGC', 'RAID 10'),
-            @('DGC', 'RAID 3'), @('DGC', 'RAID 5'), @('DGC', 'VRAID'), @('3PARdata', 'VV'), @('EQLOGIC_', '100E-00'), @('IBM', '2145')
-            )
+            # Daftar MPIO yang nanti ditulis VMM, diisi SEBELUM disk iSCSI terhubung (lihat $VmmMpioIds di atas).
             $have = @(Get-MSDSMSupportedHW | ForEach-Object { "$($_.VendorId)|$($_.ProductId)" })
-            foreach ($id in $vmmIds) { if ($have -notcontains "$($id[0])|$($id[1])") { New-MSDSMSupportedHW -VendorId $id[0] -ProductId $id[1] | Out-Null } }
+            foreach ($i in $ids) { if ($have -notcontains $i) { $v, $p = $i -split '\|', 2; New-MSDSMSupportedHW -VendorId $v -ProductId $p | Out-Null } }
             Set-Service MSiSCSI -StartupType Automatic; Start-Service MSiSCSI
             if (-not (Get-IscsiTargetPortal | Where-Object TargetPortalAddress -eq '10.10.10.10')) { New-IscsiTargetPortal -TargetPortalAddress 10.10.10.10 | Out-Null }
             Get-IscsiTarget | Where-Object { -not $_.IsConnected } | Connect-IscsiTarget -IsPersistent $true -IsMultipathEnabled $true | Out-Null
             Install-WindowsFeature Failover-Clustering -IncludeManagementTools | Out-Null
             "$($env:COMPUTERNAME): $((Get-Disk | Where-Object BusType -eq 'iSCSI').Count) disk iSCSI"
-        }
+        } -ArgumentList (, $VmmMpioIds)
     }
 }
 
@@ -543,8 +642,256 @@ Get-ClusterSharedVolume | Format-Table Name, State, OwnerNode
 }
 
 # ================================================================= FASE 8
-if ($StartPhase -le 8) {
-    Write-Phase 8 'VM-APP-01 di cluster'
+if ($WithSCVMM -and $StartPhase -le 8) {
+    Write-Phase 8 'SCVMM-01: media instalasi, ADK + WinPE, SQL Server 2022'
+    $sqlIsoName = Split-Path $SqlIsoPath -Leaf
+    $ramGB      = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+    $sqlMaxMB   = if ($ramGB -ge 48) { 4096 } else { 2048 }   # 05-scvmm\README.md: 32 GB -> 2048, 64 GB -> 4096
+
+    # --- layout offline ADK + WinPE (di laptop, sekali; butuh internet laptop). Ukurannya tidak diumumkan Microsoft,
+    #     jadi jumlah yang sudah diunduh ditampilkan berkala.
+    New-Item $CachePath -ItemType Directory -Force | Out-Null
+    foreach ($item in @(@{ Exe = $AdkSetupPath; Dir = (Join-Path $CachePath 'ADK') }, @{ Exe = $AdkWinPESetupPath; Dir = (Join-Path $CachePath 'WinPE') })) {
+        $dir = $item.Dir; $leaf = Split-Path $item.Exe -Leaf
+        if (Test-Path "$dir\.layout-ok") { Write-Step "layout $leaf sudah ada: $dir"; continue }
+        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+        New-Item $dir -ItemType Directory -Force | Out-Null
+        Write-Step "$leaf /layout -> $dir (mengunduh dari internet)..."
+        $p = Start-Process -FilePath $item.Exe -ArgumentList '/quiet', '/layout', "`"$dir`"" -PassThru
+        $null = $p.Handle   # agar ExitCode terbaca setelah proses selesai (Windows PowerShell 5.1)
+        while (-not $p.HasExited) {
+            Start-Sleep 30
+            Write-Host ("    {0:HH:mm:ss}  {1}: {2:N2} GB" -f (Get-Date), $leaf, ((Get-FolderBytes $dir) / 1GB)) -ForegroundColor DarkGray
+        }
+        if ($p.ExitCode -ne 0) { throw "$leaf /layout gagal (kode $($p.ExitCode)). Cek internet laptop; log ADK ada di $env:TEMP." }
+        if (-not (Test-Path "$dir\Installers")) { throw "$leaf /layout selesai tetapi $dir\Installers tidak ada." }
+        if (-not (Test-Path "$dir\$leaf")) { Copy-Item $item.Exe $dir }
+        Set-Content "$dir\.layout-ok" (Get-Date -Format s)
+        Write-Step ("layout {0}: {1:N2} GB" -f $leaf, ((Get-FolderBytes $dir) / 1GB))
+    }
+
+    # --- disk media (VHDX): semua installer untuk SCVMM-01 (VM lab tidak punya internet)
+    if (Test-Path "$MediaVhd.ok") { Write-Step 'disk media sudah ada.' }
+    else {
+        Remove-GuestMedia
+        if (Test-Path $MediaVhd) { Dismount-VHD -Path $MediaVhd -ErrorAction SilentlyContinue; Remove-Item $MediaVhd -Force }
+        $need   = (Get-Item $SqlIsoPath).Length + (Get-FolderBytes (Join-Path $CachePath 'ADK')) + (Get-FolderBytes (Join-Path $CachePath 'WinPE')) + (Get-FolderBytes $VmmSetupDir)
+        $sizeGB = [math]::Max(10, [math]::Ceiling($need * 1.15 / 1GB) + 2)
+        $free   = [math]::Round((Get-PSDrive (Split-Path $LabPath -Qualifier).TrimEnd(':')).Free / 1GB)
+        if ($free -lt $sizeGB + 10) { throw "Ruang kosong di $(Split-Path $LabPath -Qualifier) hanya $free GB; disk media butuh ~$sizeGB GB (+10 GB cadangan)." }
+        Write-Step "membuat disk media $sizeGB GB (dynamic) dan menyalin installer..."
+        New-VHD -Path $MediaVhd -SizeBytes ($sizeGB * 1GB) -Dynamic | Out-Null
+        $disk = Mount-VHD -Path $MediaVhd -Passthru | Get-Disk
+        try {
+            Initialize-Disk -Number $disk.Number -PartitionStyle GPT
+            $part = New-Partition -DiskNumber $disk.Number -UseMaximumSize -AssignDriveLetter
+            $part | Format-Volume -FileSystem NTFS -NewFileSystemLabel $MediaLabel -Confirm:$false | Out-Null
+            $L = (Get-Partition -DiskNumber $disk.Number -PartitionNumber $part.PartitionNumber).DriveLetter
+            New-Item "${L}:\SQL", "${L}:\scripts" -ItemType Directory -Force | Out-Null
+            Copy-Item $SqlIsoPath "${L}:\SQL\$sqlIsoName"
+            Copy-Item (Join-Path $CachePath 'ADK') "${L}:\ADK" -Recurse
+            Copy-Item (Join-Path $CachePath 'WinPE') "${L}:\WinPE" -Recurse
+            Copy-Item $VmmSetupDir "${L}:\VMM" -Recurse
+            Copy-Item (Join-Path $ScriptsRoot '05-scvmm\01-SQL-MaxMemory.ps1') "${L}:\scripts\"
+        } finally { Dismount-VHD -Path $MediaVhd }
+        Set-Content "$MediaVhd.ok" (Get-Date -Format s)
+    }
+    $G = Get-GuestMediaDrive
+    Write-Step "disk media di ${VmmVM}: ${G}:"
+
+    # --- prasyarat di SCVMM-01: ruang disk, RAM, nama & WinRM host (VMM menghubungi host lewat jaringan)
+    $r = Invoke-VM $VmmVM $DomainCred {
+        $out = foreach ($h in 'HV-NODE-01', 'HV-NODE-02', 'HV-DRC-01', 'CLU-SITEA') {
+            $fq = "$h.vdc.lab"
+            $ip = try { @(Resolve-DnsName $fq -Type A -ErrorAction Stop | Where-Object IPAddress)[0].IPAddress } catch { $null }
+            $wr = if ($ip) { [bool](Test-NetConnection $fq -Port 5985 -WarningAction SilentlyContinue).TcpTestSucceeded } else { $false }
+            "$fq|$ip|$wr"
+        }
+        [pscustomobject]@{ FreeC = [math]::Round((Get-PSDrive C).Free / 1GB); MemGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1); Checks = @($out) }
+    }
+    Write-Step "SCVMM-01: C: kosong $($r.FreeC) GB, RAM terlihat $($r.MemGB) GB"
+    $bad = @($r.Checks | Where-Object { $_ -notmatch '\|True$' })
+    if ($bad) { throw "Dari SCVMM-01 tidak bisa resolve/mencapai WinRM: $($bad -join '; '). Cek RTR-01 dan DNS." }
+    if ($r.FreeC -lt 20) { throw "C: di SCVMM-01 hanya $($r.FreeC) GB kosong (butuh >= 20 GB untuk ADK + SQL + VMM)." }
+
+    Write-Step 'Windows ADK (Deployment Tools) + WinPE add-on...'
+    Invoke-VMAsDomainAdmin -VMName $VmmVM -TimeoutMin 60 -Body (@'
+$kit = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Assessment and Deployment Kit'
+function Install-Kit($exe, $argList, $check, $label) {
+    if (Test-Path $check) { "$label sudah terpasang."; return }
+    $p = Start-Process -FilePath $exe -ArgumentList $argList -Wait -PassThru
+    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "$label gagal (kode $($p.ExitCode)). Log ADK: $env:TEMP" }
+    if (-not (Test-Path $check)) { throw "$label selesai (kode $($p.ExitCode)) tetapi $check tidak ada." }
+    "$label terpasang (kode $($p.ExitCode))."
+}
+Install-Kit '__G__:\ADK\adksetup.exe' '/quiet /norestart /ceip off /features OptionId.DeploymentTools' "$kit\Deployment Tools" 'ADK Deployment Tools'
+Install-Kit '__G__:\WinPE\adkwinpesetup.exe' '/quiet /norestart /ceip off /features OptionId.WindowsPreinstallationEnvironment' "$kit\Windows Preinstallation Environment" 'ADK WinPE add-on'
+'@).Replace('__G__', $G)
+
+    Write-Step 'SQL Server 2022 (instance default MSSQLSERVER), senyap...'
+    Invoke-VMAsDomainAdmin -VMName $VmmVM -TimeoutMin 60 -Body (@'
+if (Get-Service MSSQLSERVER -ErrorAction SilentlyContinue) { 'SQL Server (MSSQLSERVER) sudah terpasang.' }
+else {
+    $iso = '__G__:\SQL\__ISO__'
+    $img = Mount-DiskImage -ImagePath $iso -PassThru
+    try {
+        $d = ($img | Get-Volume).DriveLetter
+        $a = '/Q /ACTION=Install /IACCEPTSQLSERVERLICENSETERMS /SUPPRESSPRIVACYSTATEMENTNOTICE /UpdateEnabled=False ' +
+             '/FEATURES=SQLENGINE /INSTANCENAME=MSSQLSERVER /SQLSVCACCOUNT="NT Service\MSSQLSERVER" ' +
+             '/SQLSYSADMINACCOUNTS="VDC\Administrator" "BUILTIN\Administrators" /TCPENABLED=1'
+        $p = Start-Process -FilePath "${d}:\setup.exe" -ArgumentList $a -Wait -PassThru
+        $sum = 'C:\Program Files\Microsoft SQL Server\160\Setup Bootstrap\Log\Summary.txt'
+        if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) {
+            if (Test-Path $sum) { Get-Content $sum -TotalCount 60 }
+            throw "Setup SQL Server gagal (kode $($p.ExitCode)). Log: $sum"
+        }
+        "Setup SQL Server selesai (kode $($p.ExitCode))."
+        if (Test-Path $sum) { Get-Content $sum -TotalCount 12 }
+    } finally { Dismount-DiskImage -ImagePath $iso | Out-Null }
+}
+'@).Replace('__G__', $G).Replace('__ISO__', ($sqlIsoName -replace "'", "''"))
+    Restart-VMGuest -VMName $VmmVM -WaitCred $DomainCred   # ADK/SQL bisa meminta restart (kode 3010)
+    $G = Get-GuestMediaDrive
+    Write-Step "max server memory -> $sqlMaxMB MB (01-SQL-MaxMemory.ps1)"
+    Invoke-VMAsDomainAdmin -VMName $VmmVM -Body (@'
+for ($i = 0; $i -lt 30 -and (Get-Service MSSQLSERVER).Status -ne 'Running'; $i++) { Start-Service MSSQLSERVER -ErrorAction SilentlyContinue; Start-Sleep 5 }
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) { throw 'sqlcmd tidak ditemukan setelah instalasi SQL Server.' }
+& '__G__:\scripts\01-SQL-MaxMemory.ps1' -MaxMB __MAX__
+$v = ((sqlcmd -S localhost -E -h -1 -W -Q "SET NOCOUNT ON; SELECT CAST(value_in_use AS int) FROM sys.configurations WHERE name = 'max server memory (MB)'") -join '').Trim()
+"max server memory (value_in_use) = $v MB"
+if ($v -ne '__MAX__') { throw 'max server memory belum __MAX__ MB.' }
+'@).Replace('__G__', $G).Replace('__MAX__', "$sqlMaxMB")
+}
+
+# ================================================================= FASE 9
+if ($WithSCVMM -and $StartPhase -le 9) {
+    Write-Phase 9 'SCVMM 2025 (akun layanan VDC\svc-vmm, DKM VMMDKM)'
+    $G = Get-GuestMediaDrive
+    $ini = @"
+[OPTIONS]
+UserName=Administrator
+CompanyName=VDC Lab
+ProgramFiles=C:\Program Files\Microsoft System Center\Virtual Machine Manager
+CreateNewSqlDatabase=1
+SqlInstanceName=MSSQLSERVER
+SqlDatabaseName=VirtualManagerDB
+RemoteDatabaseImpersonation=0
+SqlMachineName=$VmmVM
+CreateNewLibraryShare=1
+LibraryShareName=MSSCVMMLibrary
+LibrarySharePath=C:\ProgramData\Virtual Machine Manager Library Files
+LibraryShareDescription=Virtual Machine Manager Library Files
+SQMOptIn=0
+MUOptIn=0
+VmmServiceLocalAccount=0
+TopContainerName=$DkmDn
+HighlyAvailable=0
+Upgrade=0
+"@
+    Invoke-VM $VmmVM $DomainCred { param($t) New-Item C:\LabTmp -ItemType Directory -Force | Out-Null; Set-Content C:\LabTmp\VMServer.ini $t -Encoding ASCII } -ArgumentList $ini
+    Write-Step 'instal VMM senyap (15-40 menit)...'
+    Invoke-VMAsDomainAdmin -VMName $VmmVM -TimeoutMin 90 -WithLabPassword -Body (@'
+if (Get-Service SCVMMService -ErrorAction SilentlyContinue) { 'VMM sudah terpasang.' }
+else {
+    $a = '/server /i /f C:\LabTmp\VMServer.ini /VmmServiceDomain VDC /VmmServiceUserName svc-vmm /VmmServiceUserPassword "' + $LabPw + '" /IACCEPTSCEULA'
+    $p = Start-Process -FilePath '__G__:\VMM\setup.exe' -ArgumentList $a -Wait -PassThru
+    "setup.exe VMM selesai (kode $($p.ExitCode))."
+    # Jika setup.exe kembali sebelum instalasi selesai: tunggu layanan muncul.
+    for ($i = 0; $i -lt 45 -and -not (Get-Service SCVMMService -ErrorAction SilentlyContinue); $i++) { Start-Sleep 20 }
+    if (-not (Get-Service SCVMMService -ErrorAction SilentlyContinue)) {
+        $log = @(Get-ChildItem 'C:\ProgramData\VMMLogs' -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)[0]
+        if ($log) { "--- $($log.FullName) (60 baris terakhir) ---"; Get-Content $log.FullName -Tail 60 }
+        throw 'Layanan SCVMMService tidak ada setelah setup VMM. Lihat C:\ProgramData\VMMLogs di SCVMM-01.'
+    }
+}
+for ($i = 0; $i -lt 40 -and (Get-Service SCVMMService).Status -ne 'Running'; $i++) { Start-Service SCVMMService -ErrorAction SilentlyContinue; Start-Sleep 15 }
+$svc = Get-CimInstance Win32_Service -Filter "Name='SCVMMService'"
+"SCVMMService: $($svc.State), akun $($svc.StartName)"
+if ($svc.State -ne 'Running') { throw 'SCVMMService tidak Running.' }
+'@).Replace('__G__', $G)
+    Invoke-VMAsDomainAdmin -VMName $VmmVM -Body ($VmmModuleLine + "`r`n'Koneksi ke VMM server OK.'")
+    Remove-GuestMedia
+    Write-Step "disk media dilepas dari $VmmVM."
+}
+
+# ================================================================= FASE 10
+if ($WithSCVMM -and $StartPhase -le 10) {
+    Write-Phase 10 'CLU-SITEA + HV-DRC-01 ke VMM (sebelum ada VM di cluster)'
+    $nodes = 'HV-NODE-01', 'HV-NODE-02'
+    if (Invoke-VM 'HV-NODE-01' $DomainCred { [bool](Get-ClusterGroup -Name 'VM-APP-01' -ErrorAction SilentlyContinue) }) {
+        Write-Warning 'VM-APP-01 sudah ada di cluster; urutan "VMM sebelum workload" tidak berlaku pada run ini (daftar MPIO tetap mencegah).'
+    }
+    # Port agen VMM ke host: SMB 445/139, RPC 135, WinRM 5985 (learn.microsoft.com/system-center/vmm/plan-ports-protocols).
+    foreach ($h in $HvHosts.Name) {
+        Invoke-VM $h $DomainCred {
+            foreach ($g in 'File and Printer Sharing', 'Windows Management Instrumentation (WMI)', 'Windows Remote Management') { Enable-NetFirewallRule -DisplayGroup $g -ErrorAction SilentlyContinue }
+        }
+    }
+    # Pencegahan MPIO harus sudah ada (fase 6). Jika belum, berhenti: menambah cluster sekarang akan memutus jalur iSCSI.
+    $before = @{}
+    foreach ($n in $nodes) {
+        $st = Invoke-VM $n $DomainCred {
+            param([string[]]$ids)
+            $have = @(Get-MSDSMSupportedHW | ForEach-Object { "$($_.VendorId)|$($_.ProductId)" })
+            [pscustomobject]@{ Missing = @($ids | Where-Object { $have -notcontains $_ }); List = ($have -join ';'); Mark = Get-Date }
+        } -ArgumentList (, $VmmMpioIds)
+        if ($st.Missing.Count) { throw "${n}: daftar MPIO untuk VMM belum lengkap ($($st.Missing -join ', ')). Lab ini dibangun tanpa fase 6 versi baru; bangun ulang lab." }
+        $before[$n] = $st
+    }
+    Write-Step 'daftar MPIO untuk VMM sudah ada di kedua node.'
+    Write-Step 'Run As RA-vmm-host (VDC\svc-vmmhost), host group Site-A/Site-B, tambah host (agen VMM dipasang)...'
+    Invoke-VMAsDomainAdmin -VMName $VmmVM -TimeoutMin 60 -WithLabPassword -Body ($VmmModuleLine + "`r`n" + @'
+$ra = Get-SCRunAsAccount -Name 'RA-vmm-host' -ErrorAction SilentlyContinue
+if (-not $ra) {
+    $c  = New-Object System.Management.Automation.PSCredential('VDC\svc-vmmhost', (ConvertTo-SecureString $LabPw -AsPlainText -Force))
+    $ra = New-SCRunAsAccount -Name 'RA-vmm-host' -Credential $c -Description 'VDC\svc-vmmhost untuk host Hyper-V'
+    'Run As account RA-vmm-host dibuat.'
+}
+$root = Get-SCVMHostGroup | Where-Object { $_.Path -eq 'All Hosts' }
+foreach ($g in 'Site-A', 'Site-B') {
+    if (-not (Get-SCVMHostGroup | Where-Object { $_.Name -eq $g })) { New-SCVMHostGroup -Name $g -ParentHostGroup $root | Out-Null; "Host group $g dibuat." }
+}
+$hgA = Get-SCVMHostGroup | Where-Object { $_.Name -eq 'Site-A' }
+$hgB = Get-SCVMHostGroup | Where-Object { $_.Name -eq 'Site-B' }
+if (Get-SCVMHostCluster | Where-Object { $_.Name -like 'CLU-SITEA*' }) { 'CLU-SITEA sudah ada di VMM.' }
+else { Add-SCVMHostCluster -Name 'CLU-SITEA.vdc.lab' -VMHostGroup $hgA -Credential $ra | Out-Null; 'CLU-SITEA ditambahkan.' }
+if (Get-SCVMHost | Where-Object { $_.Name -like 'HV-DRC-01*' }) { 'HV-DRC-01 sudah ada di VMM.' }
+else { Add-SCVMHost -ComputerName 'HV-DRC-01.vdc.lab' -VMHostGroup $hgB -Credential $ra | Out-Null; 'HV-DRC-01 ditambahkan.' }
+'@)
+    # Periksa storage setelah agen VMM terpasang: daftar MPIO tidak boleh berubah dan tidak boleh ada error disk.
+    Start-Sleep 60
+    $changed = @()
+    foreach ($n in $nodes) {
+        $after = Invoke-VM $n $DomainCred {
+            param($mark)
+            [pscustomobject]@{
+                List   = (@(Get-MSDSMSupportedHW | ForEach-Object { "$($_.VendorId)|$($_.ProductId)" }) -join ';')
+                Errors = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 140, 5120, 5142; StartTime = $mark } -ErrorAction SilentlyContinue).Count
+                Csv    = "$(@(Get-ClusterSharedVolumeState | Where-Object { $_.Node -eq $env:COMPUTERNAME })[0].StateInfo)"
+            }
+        } -ArgumentList $before[$n].Mark
+        Write-Step ("{0}: daftar MPIO {1}, error disk baru {2}, CSV {3}" -f $n, $(if ($after.List -eq $before[$n].List) { 'tidak berubah' } else { 'BERUBAH' }), $after.Errors, $after.Csv)
+        if ($after.List -ne $before[$n].List -or $after.Errors -gt 0 -or $after.Csv -ne 'Direct') { $changed += $n }
+    }
+    # Jika VMM tetap mengubah MPIO/disk, Microsoft menyatakan host perlu restart. Belum ada VM di cluster,
+    # jadi restart node satu per satu di sini aman; workload baru dibuat di fase 11.
+    foreach ($n in $changed) {
+        Write-Warning "${n}: VMM mengubah MPIO/storage; restart node (dokumentasi VMM: restart diperlukan setelah claim MPIO)."
+        Restart-VMGuest -VMName $n -WaitCred $DomainCred
+        $other = @($nodes | Where-Object { $_ -ne $n })[0]
+        $deadline = (Get-Date).AddMinutes(10); $ok = $false
+        while (-not $ok -and (Get-Date) -lt $deadline) {
+            Start-Sleep 15
+            try { $ok = Invoke-VM $other $DomainCred { param($x) "$((Get-ClusterNode -Name $x).State)" -eq 'Up' -and -not @(Get-ClusterSharedVolumeState | Where-Object { "$($_.StateInfo)" -ne 'Direct' }).Count } -ArgumentList $n } catch {}
+        }
+        if (-not $ok) { throw "$n belum Up dengan CSV Direct 10 menit setelah restart." }
+    }
+}
+
+# ================================================================= FASE 11
+if ($StartPhase -le 11) {
+    Write-Phase 11 'VM-APP-01 di cluster'
     $s = New-PSSession -VMName 'HV-NODE-01' -Credential $DomainCred
     try {
         Invoke-Command -Session $s { New-Item 'C:\ClusterStorage\Volume1\ISO' -ItemType Directory -Force | Out-Null }
@@ -628,9 +975,9 @@ Start-ClusterGroup -Name 'VM-APP-01' | Out-Null
     Write-Host '  VM-APP-01 hidup: http://10.10.10.100' -ForegroundColor Green
 }
 
-# ================================================================= FASE 9
-if ($StartPhase -le 9) {
-    Write-Phase 9 'Hyper-V Replica'
+# ================================================================= FASE 12
+if ($StartPhase -le 12) {
+    Write-Phase 12 'Hyper-V Replica'
     foreach ($h in $HvHosts) { Confirm-HostNetwork $h }
     Invoke-VMAsDomainAdmin -VMName 'HV-NODE-01' -Body @'
 if (-not (Get-ClusterGroup -Name 'CLU-SITEA-RB' -ErrorAction SilentlyContinue)) {
@@ -675,9 +1022,9 @@ if ((Get-ClusterGroup -Name 'VM-APP-01').OwnerNode.Name -ne $env:COMPUTERNAME) {
     }
 }
 
-# ================================================================= FASE 10
-if ($StartPhase -le 10) {
-    Write-Phase 10 'Bersih-bersih + ringkasan'
+# ================================================================= FASE 13
+if ($StartPhase -le 13) {
+    Write-Phase 13 'Bersih-bersih + ringkasan'
     Remove-NetNat -Name 'LabTempNat' -Confirm:$false -ErrorAction SilentlyContinue
     Get-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     Write-Host '  NAT sementara dihapus (lab offline). IP laptop 10.10.10.254 dibiarkan agar laptop bisa membuka http://10.10.10.100.' -ForegroundColor Gray
@@ -685,5 +1032,33 @@ if ($StartPhase -le 10) {
 Get-ClusterNode | Format-Table Name, State
 Get-ClusterGroup | Format-Table Name, State, OwnerNode
 '@
+    if ($WithSCVMM) {
+        Write-Step 'verifikasi VMM: host OK + Responding, VM-APP-01 Running, web dari SCVMM-01...'
+        $out = Invoke-VMAsDomainAdmin -VMName $VmmVM -TimeoutMin 20 -Body ($VmmModuleLine + "`r`n" + @'
+$want = 'HV-NODE-01', 'HV-NODE-02', 'HV-DRC-01'
+$deadline = (Get-Date).AddMinutes(10)
+do {
+    $hosts = @(Get-SCVMHost | Where-Object { $want -contains $_.Name.Split('.')[0].ToUpper() })
+    $hosts | ForEach-Object { Read-SCVMHost -VMHost $_ | Out-Null }
+    # VM-APP-01 dibuat setelah host ditambahkan; baca ulang dari host agar status di VMM terkini.
+    Get-SCVirtualMachine -Name 'VM-APP-01' | ForEach-Object { Read-SCVirtualMachine -VM $_ | Out-Null }
+    $hosts = @(Get-SCVMHost | Where-Object { $want -contains $_.Name.Split('.')[0].ToUpper() })
+    $vms   = @(Get-SCVirtualMachine -Name 'VM-APP-01')
+    $hostOk = ($hosts.Count -eq 3) -and -not ($hosts | Where-Object { "$($_.CommunicationState)" -ne 'Responding' -or "$($_.OverallState)" -ne 'OK' })
+    $vmOk   = [bool]($vms | Where-Object { "$($_.Status)" -eq 'Running' -and "$($_.VMHost)" -match 'HV-NODE-0[12]' })
+    if (-not ($hostOk -and $vmOk)) { Start-Sleep 30 }
+} until (($hostOk -and $vmOk) -or (Get-Date) -gt $deadline)
+$hosts | Select-Object Name, @{ n = 'OverallState'; e = { "$($_.OverallState)" } }, @{ n = 'Communication'; e = { "$($_.CommunicationState)" } }, @{ n = 'Cluster'; e = { "$($_.HostCluster)" } } | Format-Table -AutoSize
+$vms | Select-Object Name, @{ n = 'VMHost'; e = { "$($_.VMHost)" } }, @{ n = 'Status'; e = { "$($_.Status)" } }, @{ n = 'UnsupportedReason'; e = { "$($_.UnsupportedReason)" } } | Format-Table -AutoSize
+$webOk = try { (Invoke-WebRequest 'http://10.10.10.100' -UseBasicParsing -TimeoutSec 10).Content -match 'masih hidup' } catch { $false }
+"CEK-HOST=$hostOk"; "CEK-VM=$vmOk"; "CEK-WEB=$webOk"
+'@)
+        $out | ForEach-Object { Write-Host $_ }
+        $text = $out -join "`n"
+        foreach ($c in @(@('CEK-HOST', 'Ketiga host di VMM: OK + Responding'), @('CEK-VM', 'VM-APP-01 Running di HV-NODE-01/02 (VMM)'), @('CEK-WEB', 'Web 10.10.10.100 dari SCVMM-01'))) {
+            $ok = $text -match "$($c[0])=True"
+            Write-Host ("  {0}: {1}" -f $(if ($ok) { 'LULUS' } else { 'GAGAL' }), $c[1]) -ForegroundColor $(if ($ok) { 'Green' } else { 'Red' })
+        }
+    }
     Write-Host "`nLab selesai. Lanjutkan uji chaos: docs/chaos-tests.md (scripts/08-chaos-tests)." -ForegroundColor Green
 }

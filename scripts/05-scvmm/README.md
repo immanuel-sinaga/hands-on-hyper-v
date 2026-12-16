@@ -27,35 +27,25 @@ Urutan di SCVMM-01 (Site B, 10.20.20.40):
 ## Penting: MPIO sebelum menambahkan cluster
 
 Saat host ditambahkan, VMM menulis daftar perangkat MPIO di host (`MPIOSupportedDeviceList` dan
-`DsmSupportedDeviceList`) lalu meng-*claim* disk; menurut dokumentasi Microsoft perubahan ini butuh restart
-dan bisa mengganggu workload yang sedang berjalan
+`DsmSupportedDeviceList`) untuk storage array yang didukungnya, lalu meng-*claim* disk. Menurut dokumentasi
+Microsoft itu butuh restart dan bisa mengganggu workload yang sedang berjalan; pencegahannya adalah mengisi
+daftar itu **sebelum** host ditambahkan ke VMM
 ([MPIO tracking in VMM](https://learn.microsoft.com/system-center/vmm/hyper-v-mpio)).
 
-Di lab ini (iSCSI + MPIO, VM-APP-01 di CSV) itu terjadi pada uji 16-12-2026: tepat saat agen VMM terpasang,
-jalur iSCSI kedua node diputus-sambung ("Path ... was removed ... due to a PnP event"), CSV masuk
-*paused* (`STATUS_DEVICE_BUSY`), witness disk gagal ditulis, VM-APP-01 `PausedCritical`, replikasi error.
-Baru pulih setelah kedua node di-restart.
+Di lab ini (iSCSI + MPIO, VM-APP-01 di CSV) tanpa pencegahan itu, jalur iSCSI kedua node diputus-sambung saat agen
+VMM terpasang, CSV masuk *paused* (`STATUS_DEVICE_BUSY`) dan VM-APP-01 `PausedCritical` (uji 16-12-2026).
 
-Pencegahan: daftar MPIO yang sama diisi **sebelum** disk iSCSI dihubungkan.
-`02-storage/02-Node-iSCSI-Initiator.ps1` (jalur manual) dan `99-autobuild/Build-Lab.ps1` sudah melakukannya.
-Untuk lab lama yang belum punya daftar itu, `99-autobuild/Install-SCVMM.ps1` (fase 6) mengisinya satu node
-per satu (drain, pindahkan CSV + quorum, isi, restart) sebelum cluster ditambahkan.
-
-Cek di node (harus memuat NETAPP, EMC, HP, DGC, 3PARdata, EQLOGIC_, IBM):
+Karena itu `02-storage/02-Node-iSCSI-Initiator.ps1` (dan fase 6 `Build-Lab.ps1`) mengisi daftar yang sama
+**sebelum disk iSCSI dihubungkan**, saat belum ada yang bisa terganggu. Cek di node (harus memuat NETAPP, EMC, HP,
+DGC, 3PARdata, EQLOGIC_, IBM):
 
 ```powershell
 Get-MSDSMSupportedHW | Format-Table VendorId, ProductId
 ```
 
-## Status VM "Unsupported Cluster Configuration"
-
-Setelah node di-restart atau VM pindah, VMM bisa menyimpan status lama. Jika jaringan sudah benar
-(switch `SET-vSwitch` *highly available* di kedua node), refresh VM-nya:
-klik kanan VM → **Refresh**, atau `Read-SCVirtualMachine -VM (Get-SCVirtualMachine VM-APP-01)`.
-
 ## Otomatis (uji cepat)
 
-`scripts/99-autobuild/Install-SCVMM.ps1` menjalankan semua langkah di atas dari laptop. Jika storage
-Site A tetap macet, `scripts/99-autobuild/Repair-SiteAStorage.ps1` memulihkannya.
+`scripts/99-autobuild/Build-Lab.ps1` menjalankan semua langkah di atas (fase 8-10) sebagai bagian dari
+pembangunan lab, dengan CLU-SITEA ditambahkan ke VMM sebelum VM-APP-01 dibuat.
 
 Tips video: lewati progress bar instalasi; fokus pada tampilan *single pane of glass* di konsol.

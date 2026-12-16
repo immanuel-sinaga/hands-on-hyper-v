@@ -3,65 +3,62 @@
 > **Alat uji, bukan jalur tutorial.** Video dan langkah di README utama membangun lab secara manual,
 > tahap demi tahap. Folder ini hanya untuk menguji cepat apakah lab berjalan di laptop Anda.
 > Bedanya dengan jalur tutorial:
-> - `Build-Lab.ps1` **tidak** memasang SCVMM (SQL + VMM); SCVMM-01 hanya join domain. Uji SCVMM: `Install-SCVMM.ps1`.
+> - SCVMM ditambahkan **sebelum** VM-APP-01 dibuat (di jalur tutorial: sesudahnya). Microsoft menyebut menambah host
+>   sebelum ada workload sebagai cara paling aman (lihat `scripts/05-scvmm/README.md`, bagian MPIO).
 > - Laptop diberi IP 10.10.10.254 dan NAT sementara agar VM-APP-01 bisa mengunduh paket.
 > - RTR-01 berjalan langsung dari ISO (tidak diinstal ke disk).
 > - Password lab tersimpan sebagai teks biasa di `C:\Windows\Panther\unattend.xml` di setiap VM Windows.
 >   Pakai password khusus lab, jangan password asli.
 
-`Build-Lab.ps1` membangun seluruh lab dari laptop lewat PowerShell Direct.
+`Build-Lab.ps1` membangun seluruh lab dari laptop lewat PowerShell Direct, termasuk SCVMM.
 
 ```powershell
 # PowerShell sebagai Administrator, di laptop
 cd <repo>\scripts\99-autobuild
 Set-ExecutionPolicy -Scope Process Bypass -Force
-.\Build-Lab.ps1 -WindowsIsoPath C:\ISO\WS2025.iso -AlpineIsoPath C:\ISO\alpine-virt-x86_64.iso
+.\Build-Lab.ps1 -WindowsIsoPath C:\ISO\WS2025.iso -AlpineIsoPath C:\ISO\alpine-virt-x86_64.iso `
+    -SqlIsoPath C:\ISO\SQLServer2022-x64-ENU.iso -VmmMediaPath C:\ISO\SCVMM_2025.zip `
+    -AdkSetupPath C:\ISO\adksetup.exe -AdkWinPESetupPath C:\ISO\adkwinpesetup.exe
 ```
 
-- Satu password dipakai untuk semua akun lab. Diminta di awal.
+| Fase | Isi |
+|---|---|
+| 1 | Golden Image dari ISO, switch, 7 VM, unattend.xml |
+| 2 | NAT sementara + server file kecil, RTR-01 (ketik 3 baris) |
+| 3-4 | DC-01 (forest vdc.lab), sites, akun `svc-vmm` + `svc-vmmhost`, VMMDKM, DC-02 |
+| 5 | Host Hyper-V (role, SET, join domain), SCVMM-01 join domain |
+| 6 | iSCSI Target + initiator; daftar MPIO untuk VMM diisi **sebelum** disk terhubung |
+| 7 | Cluster CLU-SITEA + witness + CSV |
+| 8 | SCVMM-01: media (disiapkan di laptop), ADK + WinPE, SQL Server 2022 + max memory |
+| 9 | SCVMM 2025 (akun layanan `VDC\svc-vmm`, DKM `CN=VMMDKM,DC=vdc,DC=lab`) |
+| 10 | CLU-SITEA + HV-DRC-01 ke VMM dengan Run As `RA-vmm-host` (`VDC\svc-vmmhost`) |
+| 11 | VM-APP-01 di cluster (ketik 3 baris di konsolnya) |
+| 12 | Hyper-V Replica + IP failover |
+| 13 | Hapus NAT sementara, verifikasi cluster + VMM (LULUS/GAGAL), ringkasan |
+
+- Satu password dipakai untuk semua akun lab. Diminta di awal. Jangan memakai tanda kutip ganda (`"`).
 - Dua kali skrip berhenti dan menampilkan 3 baris untuk diketik di konsol Alpine (RTR-01, VM-APP-01).
 - Gagal di tengah? Perbaiki, lalu ulangi dengan `-StartPhase <n>` (nomor fase tercetak di layar).
-- Sementara: laptop mendapat IP 10.10.10.254 + NAT agar VM-APP-01 bisa mengunduh paket. NAT dihapus di fase 10.
+- Tanpa SCVMM: tambahkan `-SkipSCVMM` (fase 8-10 dilewati, parameter media tidak perlu).
+- Sementara: laptop mendapat IP 10.10.10.254 + NAT agar VM-APP-01 bisa mengunduh paket. NAT dihapus di fase 13.
 - Folder VM default `C:\HyperV-Lab` (ubah dengan `-LabPath`).
 - Hapus seluruh lab: `.\Remove-Lab.ps1` (minta konfirmasi `HAPUS`; `-KeepGolden` menyimpan Golden Image).
 - Uji chaos otomatis: `..\08-chaos-tests\Run-ChaosTests.ps1` (Uji 4 dibatalkan + dipulihkan secara default).
-- Uji SCVMM (opsional, setelah Build-Lab): lihat bagian di bawah.
 
-## Uji SCVMM: `Install-SCVMM.ps1`
+## Media SCVMM
 
-```powershell
-.\Install-SCVMM.ps1                 # semua fase
-.\Install-SCVMM.ps1 -StartPhase 6   # lanjut dari fase tertentu (setiap fase aman diulang)
-```
+| Parameter | Isi |
+|---|---|
+| `-SqlIsoPath` | ISO SQL Server 2022 (Evaluation) |
+| `-VmmMediaPath` | SCVMM 2025: folder hasil ekstrak, atau `.zip`-nya; harus berisi `setup.exe` + `amd64\Setup\VMServer.ini` |
+| `-AdkSetupPath` | `adksetup.exe` (ADK untuk Windows 11 / Server 2025, versi 10.1.26100 atau lebih baru) |
+| `-AdkWinPESetupPath` | `adkwinpesetup.exe` (WinPE add-on, versi sama dengan ADK) |
 
-Memasang ADK + WinPE, SQL Server 2022 dan SCVMM 2025 di SCVMM-01, lalu menambahkan CLU-SITEA dan HV-DRC-01
-ke VMM dan memeriksa hasilnya (LULUS/GAGAL). Installer diambil dari `-MediaPath`
-(default `%USERPROFILE%\OneDrive\Documents\Hands-on Hyper-V`: `SQLServer2022-x64-ENU.iso`, `SCVMM_2025.zip`,
-`adksetup.exe`, `adkwinpesetup.exe`) dan dibawa ke SCVMM-01 lewat disk media VHDX, karena VM lab tidak punya
-internet. Layout offline ADK/WinPE dibuat di laptop (fase 1, **butuh internet**, beberapa GB, tanpa progress)
-dan disimpan di `C:\HyperV-Media` (tidak dihapus oleh `Remove-Lab.ps1`).
-
-Yang dipelajari dari uji 16-12-2026 (sudah ditangani skrip):
-- Host dikelola dengan Run As `RA-vmm-host` = `VDC\svc-vmmhost`, bukan `VDC\svc-vmm`
-  (VMM menolak akun layanannya sendiri, Error ID 10421).
-- Saat cluster ditambahkan, VMM menulis daftar perangkat MPIO di node; di lab ini itu memutus-sambung jalur
-  iSCSI dan CSV/VM-APP-01 macet. Build-Lab kini mengisi daftar itu sebelum iSCSI terhubung; fase 6 memeriksa
-  (dan untuk lab lama: mengisi satu node per satu dengan drain + restart) sebelum menambahkan cluster.
-  Detail: `scripts/05-scvmm/README.md`.
-- Catatan cluster setengah jadi di VMM (node tertahan `Adding`) dihapus dari VMM lalu cluster ditambahkan ulang.
-- Status VM `UnsupportedCluster` yang tertinggal: fase 7 me-refresh VM dulu.
-
-## Pemulihan storage Site A: `Repair-SiteAStorage.ps1`
-
-Jika CSV `Unavailable`/paused, error NTFS 140 terus muncul, atau VM-APP-01 `PausedCritical`:
-
-```powershell
-.\Repair-SiteAStorage.ps1                # simpan cluster log, restart node yang bermasalah, cek VM/web, replikasi
-.\Repair-SiteAStorage.ps1 -StartStep 4   # tanpa log dan restart: VM, scan volume, replikasi
-```
-
-Bukti (cluster log + System log) disimpan di `C:\HyperV-Media\ClusterLogs-<waktu>`. VM-APP-01 dimatikan paksa
-saat node pemiliknya di-restart (sudah beku sebelumnya).
+- Media diperiksa di awal, sebelum lab dibangun.
+- VM lab tidak punya internet, jadi di fase 8 laptop mengunduh layout offline ADK + WinPE (**butuh internet di
+  laptop**; ukurannya tidak diumumkan Microsoft, jumlah yang sudah diunduh ditampilkan tiap 30 detik) ke
+  `-CachePath` (default `C:\HyperV-Media`, tidak dihapus oleh `Remove-Lab.ps1`). Semua installer lalu dibawa ke
+  SCVMM-01 dalam satu disk VHDX yang dilepas lagi setelah VMM terpasang.
 
 ## Jika laptop sudah punya NAT
 
