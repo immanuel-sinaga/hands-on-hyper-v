@@ -56,9 +56,20 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 - Media diperiksa di awal, sebelum lab dibangun.
 - VM lab tidak punya internet, jadi di fase 8 laptop mengunduh layout offline ADK + WinPE (**butuh internet di
-  laptop**; ukurannya tidak diumumkan Microsoft, jumlah yang sudah diunduh ditampilkan tiap 30 detik) ke
-  `-CachePath` (default `C:\HyperV-Media`, tidak dihapus oleh `Remove-Lab.ps1`). Semua installer lalu dibawa ke
-  SCVMM-01 dalam satu disk VHDX yang dilepas lagi setelah VMM terpasang.
+  laptop**; ukurannya tidak diumumkan Microsoft, jumlah yang sudah diunduh ditampilkan tiap 30 detik). Semua
+  installer lalu dibawa ke SCVMM-01 dalam satu disk VHDX yang dilepas lagi setelah VMM terpasang.
+- Hasil unduhan/ekstrak disimpan **di folder yang sama dengan installernya**: `ADK-offline\` di samping
+  `adksetup.exe`, `WinPE-offline\` di samping `adkwinpesetup.exe`, dan `.zip` VMM diekstrak ke folder bernama
+  sama dengan zip-nya (misalnya `SCVMM_2025\`, sama seperti hasil "Extract All" Windows). Isi `-CachePath`
+  untuk menaruh ketiganya di folder lain. `Remove-Lab.ps1` tidak menghapusnya.
+- Yang sudah ada dipakai lagi tanpa diunduh/diekstrak ulang, setelah diperiksa lengkap:
+  - Layout ADK/WinPE: setiap `.msi` di `Installers\` harus bisa dibuka dan setiap `.cab` yang dirujuknya harus
+    ada dan tidak kosong; versinya harus sama dengan installer. Microsoft tidak mendokumentasikan apakah
+    `/layout` melewati file yang sudah ada, jadi skrip memeriksanya sendiri.
+  - Media VMM: folder harus berisi `setup.exe` + `amd64\Setup\VMServer.ini`.
+  - Unduhan/ekstrak skrip ini yang terputus diulang dari awal. Folder yang tidak lengkap dan **bukan** buatan
+    skrip ini tidak dihapus: skrip berhenti dan meminta Anda memindahkan/menghapusnya.
+- Jika folder itu berada di OneDrive, skrip memberi peringatan: beberapa GB akan ikut disinkronkan.
 
 ## Jika laptop sudah punya NAT
 

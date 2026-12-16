@@ -45,7 +45,9 @@
     DSRM, VDC\svc-vmm, VDC\svc-vmmhost). Password diminta saat skrip berjalan dan disimpan di file sementara di dalam VM
     hanya selama tugas terjadwal berjalan.
     Media SCVMM: -VmmMediaPath boleh folder hasil ekstrak atau .zip yang berisi setup.exe +
-    amd64\Setup\VMServer.ini. Layout offline ADK/WinPE diunduh di laptop (butuh internet) ke -CachePath.
+    amd64\Setup\VMServer.ini. Layout offline ADK/WinPE diunduh di laptop (butuh internet) dan .zip VMM diekstrak
+    ke folder yang sama dengan installernya (ADK-offline, WinPE-offline, <nama zip>), kecuali -CachePath diisi.
+    Yang sudah ada dan lengkap dipakai lagi, tidak diunduh/diekstrak ulang.
 #>
 param(
     [Parameter(Mandatory)] [string]$WindowsIsoPath,
@@ -58,7 +60,7 @@ param(
     [string]$VmmMediaPath,                        # SCVMM 2025: folder hasil ekstrak atau .zip
     [string]$AdkSetupPath,                        # adksetup.exe (ADK Windows 11 / Server 2025)
     [string]$AdkWinPESetupPath,                   # adkwinpesetup.exe (WinPE add-on yang sama versinya)
-    [string]$CachePath = 'C:\HyperV-Media',       # layout ADK/WinPE + media VMM (tidak dihapus Remove-Lab)
+    [string]$CachePath,                           # opsional: folder lain untuk layout ADK/WinPE + ekstrak VMM
     [switch]$SkipSCVMM
 )
 
@@ -84,6 +86,50 @@ $Pw  = [Net.NetworkCredential]::new('', $sec).Password
 $kinds = @('[A-Z]', '[a-z]', '[0-9]', '[^A-Za-z0-9]' | Where-Object { $Pw -cmatch $_ }).Count
 if ($Pw.Length -lt 8 -or $kinds -lt 3) { throw 'Password minimal 8 karakter dengan 3 dari: huruf besar, huruf kecil, angka, simbol.' }
 
+# ---------------------------------------------------------------- media: pemeriksaan kelengkapan
+function Find-VmmSetupDir([string]$root) {
+    if (-not (Test-Path $root)) { return $null }
+    @(Get-ChildItem $root -Recurse -Filter 'setup.exe' -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path (Join-Path $_.DirectoryName 'amd64\Setup\VMServer.ini') })[0].DirectoryName
+}
+function Test-AdkLayout([string]$dir, [string]$exe) {
+    # $null jika layout lengkap; jika tidak, alasannya. Microsoft tidak mendokumentasikan apakah /layout melewati
+    # file yang sudah ada, jadi kelengkapan diperiksa sendiri: setiap .msi di Installers\ harus bisa dibuka dan
+    # setiap .cab yang dirujuk tabel Media-nya harus ada dan tidak kosong.
+    $msis = @(Get-ChildItem (Join-Path $dir 'Installers') -Filter *.msi -ErrorAction SilentlyContinue)
+    if (-not $msis) { return 'tidak ada Installers\*.msi' }
+    $copy = Join-Path $dir (Split-Path $exe -Leaf)
+    $want = (Get-Item $exe).VersionInfo.ProductVersion
+    if ((Test-Path $copy) -and (Get-Item $copy).VersionInfo.ProductVersion -ne $want) {
+        return "layout versi $((Get-Item $copy).VersionInfo.ProductVersion), installer versi $want"
+    }
+    $why = $null
+    $wi  = New-Object -ComObject WindowsInstaller.Installer
+    try {
+        foreach ($m in $msis) {
+            $view = $null
+            try {
+                $db   = $wi.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $wi, @($m.FullName, 0))
+                $view = $db.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $db, @('SELECT `Cabinet` FROM `Media`'))
+                [void]$view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
+                while ($rec = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)) {
+                    $cab = $rec.GetType().InvokeMember('StringData', 'GetProperty', $null, $rec, 1)
+                    if ($cab -and -not $cab.StartsWith('#')) {
+                        $cp = Join-Path $m.DirectoryName $cab
+                        if (-not (Test-Path $cp) -or (Get-Item $cp).Length -eq 0) { $why = "$($m.Name) butuh $cab (tidak ada/kosong)"; break }
+                    }
+                }
+            } catch { $e = $_.Exception; if ($e.InnerException) { $e = $e.InnerException }; $why = "$($m.Name) tidak bisa dibaca: $($e.Message)" }
+            finally { if ($view) { [void]$view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null) } }
+            if ($why) { break }
+        }
+    } finally {
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wi)
+        [GC]::Collect(); [GC]::WaitForPendingFinalizers()   # lepas kunci file .msi sebelum folder mungkin dihapus
+    }
+    $why
+}
+
 # ---------------------------------------------------------------- pemeriksaan awal
 foreach ($f in $WindowsIsoPath, $AlpineIsoPath) { if (-not (Test-Path $f)) { throw "File tidak ditemukan: $f" } }
 # Media SCVMM diperiksa di awal agar kesalahan muncul sebelum lab dibangun (bukan di tengah).
@@ -99,22 +145,43 @@ if ($WithSCVMM -and $StartPhase -le 9) {
             throw "$(Split-Path $e -Leaf) versi ${v}: VMM 2025 butuh ADK untuk Windows 11 / Server 2025 (10.1.26100 atau lebih baru)."
         }
     }
+    # Folder hasil unduhan/ekstrak: di samping file aslinya, atau di -CachePath jika diisi.
+    function Get-MediaDir([string]$source, [string]$name) {
+        $base = if ($CachePath) { $CachePath } else { Split-Path (Resolve-Path $source).ProviderPath -Parent }
+        Join-Path $base $name
+    }
+    $AdkLayoutDir   = Get-MediaDir $AdkSetupPath 'ADK-offline'
+    $WinPELayoutDir = Get-MediaDir $AdkWinPESetupPath 'WinPE-offline'
+    $madeDirs       = @($AdkLayoutDir, $WinPELayoutDir)   # folder yang dibuat skrip ini (untuk peringatan OneDrive)
     # Media VMM: folder atau .zip; yang dipakai adalah folder berisi setup.exe + amd64\Setup\VMServer.ini.
     $vmmRoot = $VmmMediaPath
     if ((Get-Item $VmmMediaPath).PSIsContainer -eq $false) {
         if ([IO.Path]::GetExtension($VmmMediaPath) -ne '.zip') { throw "-VmmMediaPath harus folder hasil ekstrak atau .zip (bukan $(Split-Path $VmmMediaPath -Leaf)). Jalankan installer pengekstraknya dulu." }
-        $vmmRoot = Join-Path $CachePath 'VMM'
-        if (-not (Test-Path "$vmmRoot\.extract-ok")) {
-            if (Test-Path $vmmRoot) { Remove-Item $vmmRoot -Recurse -Force }
-            New-Item $CachePath -ItemType Directory -Force | Out-Null
+        $vmmRoot = Get-MediaDir $VmmMediaPath ([IO.Path]::GetFileNameWithoutExtension($VmmMediaPath))
+        $madeDirs += $vmmRoot
+        # .extract-started = ekstrak skrip ini pernah terputus: isinya tidak bisa dipercaya.
+        if ((Test-Path "$vmmRoot\.extract-started") -or -not (Find-VmmSetupDir $vmmRoot)) {
+            if (Test-Path $vmmRoot) {
+                if ((Test-Path "$vmmRoot\.extract-started") -or -not (Get-ChildItem $vmmRoot -Force)) { Remove-Item $vmmRoot -Recurse -Force }
+                else { throw "$vmmRoot sudah ada tetapi tidak berisi setup.exe + amd64\Setup\VMServer.ini, dan bukan buatan skrip ini. Pindahkan/hapus folder itu, lalu ulangi." }
+            }
+            New-Item $vmmRoot -ItemType Directory -Force | Out-Null
+            Set-Content "$vmmRoot\.extract-started" (Get-Date -Format s)
             Write-Host "  > ekstrak $(Split-Path $VmmMediaPath -Leaf) ke $vmmRoot ..." -ForegroundColor Gray
             Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($VmmMediaPath, $vmmRoot)
-            Set-Content "$vmmRoot\.extract-ok" (Get-Date -Format s)
+            [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $VmmMediaPath).ProviderPath, $vmmRoot)
+            Remove-Item "$vmmRoot\.extract-started" -Force
+        } else { Write-Host "  > media SCVMM sudah diekstrak: $vmmRoot" -ForegroundColor Gray }
+    }
+    $VmmSetupDir = Find-VmmSetupDir $vmmRoot
+    foreach ($dir in $madeDirs) {
+        foreach ($od in $env:OneDrive, $env:OneDriveCommercial, $env:OneDriveConsumer) {
+            if ($od -and $dir.StartsWith("$($od.TrimEnd('\'))\", [StringComparison]::OrdinalIgnoreCase)) {
+                Write-Warning "$dir berada di folder OneDrive: beberapa GB akan ikut disinkronkan. Pakai -CachePath untuk folder lain jika tidak diinginkan."
+                break
+            }
         }
     }
-    $VmmSetupDir = @(Get-ChildItem $vmmRoot -Recurse -Filter 'setup.exe' |
-        Where-Object { Test-Path (Join-Path $_.DirectoryName 'amd64\Setup\VMServer.ini') })[0].DirectoryName
     if (-not $VmmSetupDir) { throw "Media SCVMM tidak berisi setup.exe + amd64\Setup\VMServer.ini: $VmmMediaPath" }
 }
 if ($StartPhase -le 2) {
@@ -650,12 +717,23 @@ if ($WithSCVMM -and $StartPhase -le 8) {
 
     # --- layout offline ADK + WinPE (di laptop, sekali; butuh internet laptop). Ukurannya tidak diumumkan Microsoft,
     #     jadi jumlah yang sudah diunduh ditampilkan berkala.
-    New-Item $CachePath -ItemType Directory -Force | Out-Null
-    foreach ($item in @(@{ Exe = $AdkSetupPath; Dir = (Join-Path $CachePath 'ADK') }, @{ Exe = $AdkWinPESetupPath; Dir = (Join-Path $CachePath 'WinPE') })) {
+    foreach ($item in @(@{ Exe = $AdkSetupPath; Dir = $AdkLayoutDir }, @{ Exe = $AdkWinPESetupPath; Dir = $WinPELayoutDir })) {
         $dir = $item.Dir; $leaf = Split-Path $item.Exe -Leaf
-        if (Test-Path "$dir\.layout-ok") { Write-Step "layout $leaf sudah ada: $dir"; continue }
-        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+        # .layout-started = unduhan skrip ini pernah terputus; .layout-ok = layout buatan skrip ini.
+        $ours = (Test-Path "$dir\.layout-started") -or (Test-Path "$dir\.layout-ok")
+        $why  = if (Test-Path "$dir\.layout-started") { 'unduhan sebelumnya terputus' }
+                elseif (Test-Path $dir) { Test-AdkLayout $dir $item.Exe } else { 'belum ada' }
+        if (-not $why) {
+            Write-Step "layout $leaf sudah lengkap, dipakai lagi: $dir"
+            if (-not (Test-Path "$dir\.layout-ok")) { Set-Content "$dir\.layout-ok" (Get-Date -Format s) }
+            continue
+        }
+        if (Test-Path $dir) {
+            if ($ours -or -not (Get-ChildItem $dir -Force)) { Write-Step "layout $leaf di $dir tidak dipakai ($why); diunduh ulang."; Remove-Item $dir -Recurse -Force }
+            else { throw "$dir sudah ada tetapi tidak lengkap ($why), dan bukan buatan skrip ini. Pindahkan/hapus folder itu, lalu ulangi." }
+        }
         New-Item $dir -ItemType Directory -Force | Out-Null
+        Set-Content "$dir\.layout-started" (Get-Date -Format s)
         Write-Step "$leaf /layout -> $dir (mengunduh dari internet)..."
         $p = Start-Process -FilePath $item.Exe -ArgumentList '/quiet', '/layout', "`"$dir`"" -PassThru
         $null = $p.Handle   # agar ExitCode terbaca setelah proses selesai (Windows PowerShell 5.1)
@@ -664,8 +742,10 @@ if ($WithSCVMM -and $StartPhase -le 8) {
             Write-Host ("    {0:HH:mm:ss}  {1}: {2:N2} GB" -f (Get-Date), $leaf, ((Get-FolderBytes $dir) / 1GB)) -ForegroundColor DarkGray
         }
         if ($p.ExitCode -ne 0) { throw "$leaf /layout gagal (kode $($p.ExitCode)). Cek internet laptop; log ADK ada di $env:TEMP." }
-        if (-not (Test-Path "$dir\Installers")) { throw "$leaf /layout selesai tetapi $dir\Installers tidak ada." }
         if (-not (Test-Path "$dir\$leaf")) { Copy-Item $item.Exe $dir }
+        $why = Test-AdkLayout $dir $item.Exe
+        if ($why) { throw "$leaf /layout selesai tetapi layout tidak lengkap: $why. Jalankan ulang skrip (folder ini akan diunduh ulang)." }
+        Remove-Item "$dir\.layout-started" -Force
         Set-Content "$dir\.layout-ok" (Get-Date -Format s)
         Write-Step ("layout {0}: {1:N2} GB" -f $leaf, ((Get-FolderBytes $dir) / 1GB))
     }
@@ -675,7 +755,7 @@ if ($WithSCVMM -and $StartPhase -le 8) {
     else {
         Remove-GuestMedia
         if (Test-Path $MediaVhd) { Dismount-VHD -Path $MediaVhd -ErrorAction SilentlyContinue; Remove-Item $MediaVhd -Force }
-        $need   = (Get-Item $SqlIsoPath).Length + (Get-FolderBytes (Join-Path $CachePath 'ADK')) + (Get-FolderBytes (Join-Path $CachePath 'WinPE')) + (Get-FolderBytes $VmmSetupDir)
+        $need   = (Get-Item $SqlIsoPath).Length + (Get-FolderBytes $AdkLayoutDir) + (Get-FolderBytes $WinPELayoutDir) + (Get-FolderBytes $VmmSetupDir)
         $sizeGB = [math]::Max(10, [math]::Ceiling($need * 1.15 / 1GB) + 2)
         $free   = [math]::Round((Get-PSDrive (Split-Path $LabPath -Qualifier).TrimEnd(':')).Free / 1GB)
         if ($free -lt $sizeGB + 10) { throw "Ruang kosong di $(Split-Path $LabPath -Qualifier) hanya $free GB; disk media butuh ~$sizeGB GB (+10 GB cadangan)." }
@@ -689,8 +769,8 @@ if ($WithSCVMM -and $StartPhase -le 8) {
             $L = (Get-Partition -DiskNumber $disk.Number -PartitionNumber $part.PartitionNumber).DriveLetter
             New-Item "${L}:\SQL", "${L}:\scripts" -ItemType Directory -Force | Out-Null
             Copy-Item $SqlIsoPath "${L}:\SQL\$sqlIsoName"
-            Copy-Item (Join-Path $CachePath 'ADK') "${L}:\ADK" -Recurse
-            Copy-Item (Join-Path $CachePath 'WinPE') "${L}:\WinPE" -Recurse
+            Copy-Item $AdkLayoutDir "${L}:\ADK" -Recurse
+            Copy-Item $WinPELayoutDir "${L}:\WinPE" -Recurse
             Copy-Item $VmmSetupDir "${L}:\VMM" -Recurse
             Copy-Item (Join-Path $ScriptsRoot '05-scvmm\01-SQL-MaxMemory.ps1') "${L}:\scripts\"
         } finally { Dismount-VHD -Path $MediaVhd }

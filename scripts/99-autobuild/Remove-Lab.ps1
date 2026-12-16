@@ -12,7 +12,8 @@
       - Sisa sementara Build-Lab: NAT 'LabTempNat', aturan firewall 'Lab temp HTTP 8080'.
       - Folder lab (default C:\HyperV-Lab), termasuk Golden Image, kecuali -KeepGolden.
 
-    Tidak disentuh: folder repo, file ISO, fitur Hyper-V di laptop, dan NAT/switch lain milik Anda.
+    Tidak disentuh: folder repo, file ISO/installer beserta ADK-offline, WinPE-offline dan ekstrak SCVMM di
+    sampingnya, fitur Hyper-V di laptop, dan NAT/switch lain milik Anda.
     Jika Anda menghapus NAT lain sebelum Build-Lab, buat lagi sendiri (lihat README folder ini).
 
 .EXAMPLE
