@@ -74,7 +74,7 @@ function Invoke-Cluster([string]$Node, [string]$Body, [int]$TimeoutMin = 20) {
 `$ErrorActionPreference = 'Stop'
 try { & {
 $body
-} *>&1 | Out-String -Width 220 | Add-Content -Path '$log'; exit 0 }
+} *>&1 | Out-String -Stream -Width 220 | Add-Content -Path '$log'; exit 0 }
 catch { (`$_ | Out-String -Width 220) | Add-Content -Path '$log'; exit 1 }
 "@
         Set-Content $ps $wrapped -Encoding UTF8

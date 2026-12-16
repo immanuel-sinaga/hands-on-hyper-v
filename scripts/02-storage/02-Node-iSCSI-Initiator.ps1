@@ -27,6 +27,20 @@ if (-not $mpio.Installed) {
 }
 Enable-MSDSMAutomaticClaim -BusType iSCSI
 
+# Daftar perangkat MPIO yang ditambahkan SCVMM saat host/cluster ditambahkan ke VMM. Jika VMM yang menambahkannya
+# saat disk iSCSI sudah dipakai, Windows memeriksa ulang semua disk MPIO (PnP): jalur iSCSI diputus-sambung,
+# CSV pause (STATUS_DEVICE_BUSY) dan VM PausedCritical. Diisi di sini, SEBELUM disk iSCSI terhubung.
+# Sumber: learn.microsoft.com/system-center/vmm/hyper-v-mpio ("MPIO tracking in VMM").
+$VmmMpioIds = @(
+    @('NETAPP', 'LUN'), @('NETAPP', 'LUN C-Mode'), @('EMC', 'SYMMETRIX'), @('HP', 'HSV300'),
+    @('DGC', 'DISK'), @('DGC', 'LUNZ'), @('DGC', 'RAID 0'), @('DGC', 'RAID 1'), @('DGC', 'RAID 10'),
+    @('DGC', 'RAID 3'), @('DGC', 'RAID 5'), @('DGC', 'VRAID'), @('3PARdata', 'VV'), @('EQLOGIC_', '100E-00'), @('IBM', '2145')
+)
+$have = @(Get-MSDSMSupportedHW | ForEach-Object { "$($_.VendorId)|$($_.ProductId)" })
+foreach ($id in $VmmMpioIds) {
+    if ($have -notcontains "$($id[0])|$($id[1])") { New-MSDSMSupportedHW -VendorId $id[0] -ProductId $id[1] | Out-Null }
+}
+
 Set-Service -Name MSiSCSI -StartupType Automatic
 Start-Service -Name MSiSCSI
 

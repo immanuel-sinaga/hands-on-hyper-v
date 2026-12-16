@@ -4,7 +4,8 @@
     Persiapan host Hyper-V setelah join domain.
 
 .DESCRIPTION
-    - VDC\svc-vmm menjadi Local Admin (syarat SCVMM).
+    - VDC\svc-vmmhost (Run As SCVMM untuk host) dan VDC\svc-vmm menjadi Local Admin.
+      VMM mengelola host dengan svc-vmmhost; svc-vmm tetap admin seperti konfigurasi yang sudah diuji.
     - Server Manager tidak dibuka otomatis saat logon (hemat RAM di node 3 GB).
 
 .NOTES
@@ -13,8 +14,10 @@
 
 $ErrorActionPreference = 'Stop'
 
-if (-not (Get-LocalGroupMember -Group 'Administrators' | Where-Object Name -eq 'VDC\svc-vmm')) {
-    Add-LocalGroupMember -Group 'Administrators' -Member 'VDC\svc-vmm'
+foreach ($m in 'VDC\svc-vmmhost', 'VDC\svc-vmm') {
+    if (-not (Get-LocalGroupMember -Group 'Administrators' | Where-Object Name -eq $m)) {
+        Add-LocalGroupMember -Group 'Administrators' -Member $m
+    }
 }
 
 Get-ScheduledTask -TaskName 'ServerManager' -ErrorAction SilentlyContinue |

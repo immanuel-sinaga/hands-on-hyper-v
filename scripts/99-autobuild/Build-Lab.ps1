@@ -12,7 +12,7 @@
       1  Golden Image (langsung dari ISO, tanpa instal manual), switch, 7 VM, unattend.xml
       2  NAT sementara di laptop + server file kecil, RTR-01 (ketik 3 baris)
       3  DC-01: forest vdc.lab
-      4  Sites, svc-vmm, VMMDKM; DC-02 jadi DC kedua
+      4  Sites, svc-vmm + svc-vmmhost, VMMDKM; DC-02 jadi DC kedua
       5  HV-NODE-01/02, HV-DRC-01: role Hyper-V, SET, join domain; SCVMM-01: join domain
       6  iSCSI Target (DC-01) + initiator (kedua node)
       7  Cluster CLU-SITEA + witness + CSV
@@ -30,7 +30,7 @@
     .\Build-Lab.ps1 -WindowsIsoPath C:\ISO\WS2025.iso -AlpineIsoPath C:\ISO\alpine-virt-x86_64.iso -StartPhase 6
 .NOTES
     Hanya untuk lab. Satu password dipakai untuk semua akun (Administrator lokal, VDC\Administrator,
-    DSRM, VDC\svc-vmm). Password diminta saat skrip berjalan dan disimpan di file sementara di dalam VM
+    DSRM, VDC\svc-vmm, VDC\svc-vmmhost). Password diminta saat skrip berjalan dan disimpan di file sementara di dalam VM
     hanya selama tugas terjadwal berjalan.
 #>
 param(
@@ -115,7 +115,7 @@ function Invoke-VMAsDomainAdmin {
 try {
     & {
 $body
-    } *>&1 | Out-String -Width 220 | Add-Content -Path '$log'
+    } *>&1 | Out-String -Stream -Width 220 | Add-Content -Path '$log'
     exit 0
 } catch {
     (`$_ | Out-String -Width 220) | Add-Content -Path '$log'
@@ -361,7 +361,11 @@ if ($StartPhase -le 4) {
         Set-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -SitesIncluded @{ Add = 'Site-B-DRC' }
         Set-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -Replace @{ options = 1 }
         if (-not (Get-ADUser -Filter "SamAccountName -eq 'svc-vmm'")) {
-            New-ADUser -Name 'svc-vmm' -SamAccountName 'svc-vmm' -AccountPassword (ConvertTo-SecureString $pw -AsPlainText -Force) -Enabled $true -PasswordNeverExpires $true
+            New-ADUser -Name 'svc-vmm' -SamAccountName 'svc-vmm' -AccountPassword (ConvertTo-SecureString $pw -AsPlainText -Force) -Enabled $true -PasswordNeverExpires $true -Description 'Akun layanan SCVMM'
+        }
+        # Run As untuk mengelola host. VMM menolak akun layanannya sendiri untuk host (Error ID 10421).
+        if (-not (Get-ADUser -Filter "SamAccountName -eq 'svc-vmmhost'")) {
+            New-ADUser -Name 'svc-vmmhost' -SamAccountName 'svc-vmmhost' -AccountPassword (ConvertTo-SecureString $pw -AsPlainText -Force) -Enabled $true -PasswordNeverExpires $true -Description 'Run As SCVMM untuk host Hyper-V'
         }
         $dkm = "CN=VMMDKM,$domainDn"
         if (-not (Get-ADObject -Filter "DistinguishedName -eq '$dkm'")) { New-ADObject -Name 'VMMDKM' -Type container -Path $domainDn }
@@ -437,7 +441,9 @@ if ($StartPhase -le 5) {
         Invoke-VM $n $LocalCred $JoinBlock -ArgumentList $Pw
         Restart-VMGuest -VMName $n -WaitCred $DomainCred
         Invoke-VM $n $DomainCred {
-            if (-not (Get-LocalGroupMember -Group Administrators | Where-Object Name -eq 'VDC\svc-vmm')) { Add-LocalGroupMember -Group Administrators -Member 'VDC\svc-vmm' }
+            foreach ($m in 'VDC\svc-vmm', 'VDC\svc-vmmhost') {
+                if (-not (Get-LocalGroupMember -Group Administrators | Where-Object Name -eq $m)) { Add-LocalGroupMember -Group Administrators -Member $m }
+            }
         }
     }
 
@@ -449,6 +455,8 @@ if ($StartPhase -le 5) {
         Invoke-VM $n $LocalCred $JoinBlock -ArgumentList $Pw
         Restart-VMGuest -VMName $n -WaitCred $DomainCred
     }
+    # Akun layanan VMM harus admin lokal di server VMM.
+    Invoke-VM $n $DomainCred { if (-not (Get-LocalGroupMember -Group Administrators | Where-Object Name -eq 'VDC\svc-vmm')) { Add-LocalGroupMember -Group Administrators -Member 'VDC\svc-vmm' } }
 }
 
 if ($StartPhase -le 6) {
@@ -483,6 +491,15 @@ if ($StartPhase -le 6) {
         Invoke-VM $n $DomainCred {
             $ErrorActionPreference = 'Stop'
             Enable-MSDSMAutomaticClaim -BusType iSCSI | Out-Null
+            # Isi dulu daftar perangkat MPIO yang nanti ditambahkan SCVMM (lihat 02-storage\02-Node-iSCSI-Initiator.ps1).
+            # Jika VMM menambahkannya saat CSV sudah dipakai, jalur iSCSI diputus-sambung dan CSV/VM macet.
+            $vmmIds = @(
+            @('NETAPP', 'LUN'), @('NETAPP', 'LUN C-Mode'), @('EMC', 'SYMMETRIX'), @('HP', 'HSV300'),
+            @('DGC', 'DISK'), @('DGC', 'LUNZ'), @('DGC', 'RAID 0'), @('DGC', 'RAID 1'), @('DGC', 'RAID 10'),
+            @('DGC', 'RAID 3'), @('DGC', 'RAID 5'), @('DGC', 'VRAID'), @('3PARdata', 'VV'), @('EQLOGIC_', '100E-00'), @('IBM', '2145')
+            )
+            $have = @(Get-MSDSMSupportedHW | ForEach-Object { "$($_.VendorId)|$($_.ProductId)" })
+            foreach ($id in $vmmIds) { if ($have -notcontains "$($id[0])|$($id[1])") { New-MSDSMSupportedHW -VendorId $id[0] -ProductId $id[1] | Out-Null } }
             Set-Service MSiSCSI -StartupType Automatic; Start-Service MSiSCSI
             if (-not (Get-IscsiTargetPortal | Where-Object TargetPortalAddress -eq '10.10.10.10')) { New-IscsiTargetPortal -TargetPortalAddress 10.10.10.10 | Out-Null }
             Get-IscsiTarget | Where-Object { -not $_.IsConnected } | Connect-IscsiTarget -IsPersistent $true -IsMultipathEnabled $true | Out-Null

@@ -87,6 +87,8 @@ Kolom **Di mana** menunjukkan mesin tempat script dijalankan (PowerShell sebagai
 
 ### 5. SCVMM (Site B)
 Lihat [scripts/05-scvmm/README.md](scripts/05-scvmm/README.md).
+Host dikelola dengan Run As `VDC\svc-vmmhost` (bukan akun layanan `svc-vmm`). Script 16 sudah mengisi daftar
+perangkat MPIO yang ditulis VMM, agar menambahkan CLU-SITEA tidak memutus jalur iSCSI saat VM-APP-01 berjalan.
 
 ### 6. Hyper-V Replica
 | # | Script | Di mana |

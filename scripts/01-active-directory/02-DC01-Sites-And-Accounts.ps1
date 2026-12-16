@@ -8,7 +8,9 @@
     - Default-First-Site-Name -> Site-A-DC, tambah Site-B-DRC.
     - Subnet 10.10.10.0/24 -> Site-A-DC, 10.20.20.0/24 -> Site-B-DRC.
     - DEFAULTIPSITELINK mencakup kedua situs + Change Notification (sinkron cepat di lab).
-    - Akun VDC\svc-vmm (password diminta saat dijalankan).
+    - Akun VDC\svc-vmm: akun layanan SCVMM (password diminta saat dijalankan).
+    - Akun VDC\svc-vmmhost: Run As untuk mengelola host Hyper-V. Harus BERBEDA dari akun layanan:
+      VMM menolak akun layanannya sendiri untuk host (Error ID 10421).
     - Container CN=VMMDKM,DC=vdc,DC=lab dengan Full Control untuk svc-vmm.
 
 .NOTES
@@ -39,7 +41,12 @@ Set-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -Replace @{ options = 1 
 if (-not (Get-ADUser -Filter "SamAccountName -eq 'svc-vmm'")) {
     $pw = Read-Host -AsSecureString 'Password untuk VDC\svc-vmm'
     New-ADUser -Name 'svc-vmm' -SamAccountName 'svc-vmm' -AccountPassword $pw `
-        -Enabled $true -PasswordNeverExpires $true -Description 'SCVMM service + Run As account'
+        -Enabled $true -PasswordNeverExpires $true -Description 'Akun layanan SCVMM'
+}
+if (-not (Get-ADUser -Filter "SamAccountName -eq 'svc-vmmhost'")) {
+    $pw = Read-Host -AsSecureString 'Password untuk VDC\svc-vmmhost'
+    New-ADUser -Name 'svc-vmmhost' -SamAccountName 'svc-vmmhost' -AccountPassword $pw `
+        -Enabled $true -PasswordNeverExpires $true -Description 'Run As SCVMM untuk host Hyper-V'
 }
 
 # --- Container DKM ---
@@ -49,5 +56,5 @@ if (-not (Get-ADObject -Filter "DistinguishedName -eq '$dkmDn'")) {
 }
 dsacls $dkmDn /G 'VDC\svc-vmm:GA' /I:T | Out-Null
 
-Write-Host 'Sites, subnet, svc-vmm, dan VMMDKM siap.' -ForegroundColor Green
+Write-Host 'Sites, subnet, svc-vmm, svc-vmmhost, dan VMMDKM siap.' -ForegroundColor Green
 Get-ADReplicationSubnet -Filter * | Format-Table Name, Site

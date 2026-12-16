@@ -39,7 +39,8 @@ Tanpa VLAN: semua adapter *untagged*.
 | Replica Broker | CLU-SITEA-RB (10.10.10.31) | Wajib untuk Hyper-V Replica di cluster |
 | iSCSI LUN | LUN-Quorum (1 GB dynamic) | Disk Witness |
 | iSCSI LUN | LUN-CSV-01 (40 GB dynamic) | CSV `C:\ClusterStorage\Volume1`, tempat VM-APP-01 |
-| Akun layanan SCVMM | VDC\svc-vmm | Local Admin di ketiga host Hyper-V |
+| Akun layanan SCVMM | VDC\svc-vmm | Local Admin di SCVMM-01 (dan di ketiga host Hyper-V) |
+| Run As SCVMM untuk host | VDC\svc-vmmhost (Run As `RA-vmm-host`) | Local Admin di ketiga host Hyper-V; harus beda dari akun layanan (VMM Error ID 10421) |
 | Container DKM SCVMM | CN=VMMDKM,DC=vdc,DC=lab | Menyimpan kunci enkripsi SCVMM |
 
 ## Warna wallpaper (untuk rekaman)
