@@ -6,11 +6,12 @@
 .DESCRIPTION
     Satu skrip, dijalankan di laptop. Semua VM Windows dikonfigurasi lewat PowerShell Direct
     (tanpa login manual). Hanya dua bagian Alpine yang butuh mengetik beberapa baris di konsol:
-    RTR-01 (3 baris) dan VM-APP-01 (3 baris). Skrip berhenti dan menampilkan baris itu.
+    RTR-01 (3 baris) dan VM-APP-01 (3 baris). Skrip berhenti dan menampilkan baris itu. Keduanya lalu
+    diinstal ke disk tanpa tanya-jawab dan boot dari disk (tetap terkonfigurasi setelah restart).
 
     Fase:
       1  Golden Image (langsung dari ISO, tanpa instal manual), switch, 7 VM, unattend.xml
-      2  NAT sementara di laptop + server file kecil, RTR-01 (ketik 3 baris)
+      2  NAT sementara di laptop + server file kecil, RTR-01 diinstal ke disk (ketik 3 baris)
       3  DC-01: forest vdc.lab
       4  Sites, svc-vmm + svc-vmmhost, VMMDKM; DC-02 jadi DC kedua
       5  HV-NODE-01/02, HV-DRC-01: role Hyper-V, SET, join domain; SCVMM-01: join domain
@@ -280,6 +281,35 @@ $VmmModuleLine = "`$env:PSModulePath = (@(`$env:PSModulePath -split ';') + @([En
 
 function Get-FolderBytes([string]$p) { [long](Get-ChildItem $p -Recurse -File -Force | Measure-Object Length -Sum).Sum }
 
+# Server file kecil di laptop agar Alpine (RTR-01, VM-APP-01) bisa mengambil skrip dari repo (LF, bukan CRLF).
+$script:FileServer = $null
+function Start-LabFileServer {
+    if ($script:FileServer -and $script:FileServer.State -eq 'Running') { return }
+    if (-not (Get-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -Direction Inbound -Protocol TCP -LocalPort $FilePort -Action Allow -Profile Any | Out-Null
+    }
+    $script:FileServer = Start-Job -ArgumentList $ScriptsRoot, $FilePort -ScriptBlock {
+        param($root, $port)
+        $l = [System.Net.HttpListener]::new(); $l.Prefixes.Add("http://+:$port/"); $l.Start()
+        while ($l.IsListening) {
+            $c = $l.GetContext()
+            $p = Join-Path $root ($c.Request.Url.AbsolutePath.TrimStart('/') -replace '/', '\')
+            if (Test-Path $p -PathType Leaf) {
+                $b = [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($p) -replace "`r`n", "`n"))
+                $c.Response.OutputStream.Write($b, 0, $b.Length)
+            } else { $c.Response.StatusCode = 404 }
+            $c.Response.Close()
+        }
+    }
+}
+function Stop-LabFileServer {
+    if ($script:FileServer) {
+        Stop-Job $script:FileServer -ErrorAction SilentlyContinue
+        Remove-Job $script:FileServer -Force -ErrorAction SilentlyContinue
+        $script:FileServer = $null
+    }
+}
+
 # Disk media terpasang ke SCVMM-01 dan online di dalam VM; mengembalikan huruf drive-nya di dalam VM.
 function Get-GuestMediaDrive {
     if (-not (Test-Path $MediaVhd)) { throw "Disk media belum dibuat ($MediaVhd). Jalankan dari fase 8." }
@@ -476,24 +506,45 @@ if ($StartPhase -le 2) {
         try { New-NetNat -Name 'LabTempNat' -InternalIPInterfaceAddressPrefix '10.10.10.0/24' | Out-Null }
         catch { Write-Warning "New-NetNat gagal ($($_.Exception.Message)). Hapus NAT lain (Get-NetNat) lalu ulangi fase 2." ; throw }
     }
-    Start-VM -Name 'RTR-01'
-    $mac = (Get-VMNetworkAdapter -VMName 'RTR-01' -Name 'SiteA').MacAddress -replace '(..)(?!$)', '$1:'
-    Write-Host @"
+    $rtrDvd = Get-VMDvdDrive -VMName 'RTR-01'
+    if ($rtrDvd.Path) {
+        # ISO masih terpasang = instalasi belum selesai (skrip instal mematikan VM, lalu ISO dilepas di bawah).
+        # Jadi aman dimatikan paksa dan diulang; setup-alpine menghapus disk sebelum menginstal.
+        if ("$((Get-VM -Name 'RTR-01').State)" -ne 'Off') { Stop-VM -Name 'RTR-01' -TurnOff -Force }
+        Start-LabFileServer
+        Start-VM -Name 'RTR-01'
+        $mac = (Get-VMNetworkAdapter -VMName 'RTR-01' -Name 'SiteA').MacAddress -replace '(..)(?!$)', '$1:'
+        Write-Host @"
 
   Buka konsol RTR-01 (vmconnect localhost RTR-01). Login: root (tanpa password). Ketik 3 baris ini:
 
-    ip link set eth0 up; ip addr add 10.10.10.1/24 dev eth0
-    ip link set eth1 up; ip addr add 10.20.20.1/24 dev eth1
-    ip route add default via $LaptopIP; sysctl -w net.ipv4.ip_forward=1
+    ip link set eth0 up; ip addr add 10.10.10.1/24 dev eth0; ip route add default via $LaptopIP
+    echo nameserver 1.1.1.1 > /etc/resolv.conf
+    wget -qO /tmp/i.sh http://${LaptopIP}:$FilePort/99-autobuild/rtr-01-install.sh && sh /tmp/i.sh
 
-  Cek dulu dengan 'ip link': eth0 harus punya MAC $($mac.ToLower()). Jika itu eth1, tukar eth0/eth1 di atas.
-  (RTR-01 berjalan dari ISO: jangan restart RTR-01 selama uji ini, atau ketik ulang 3 baris di atas.)
+  Cek dulu dengan 'ip link': eth0 harus punya MAC $($mac.ToLower()). Jika itu eth1, ganti eth0 dengan eth1
+  di baris pertama. Skrip instal mengenali sendiri NIC Site A dari alamat 10.10.10.1.
+  Alpine terinstal ke disk, lalu RTR-01 mati sendiri. Setelah itu skrip ini melanjutkan otomatis.
 "@ -ForegroundColor Yellow
-    do {
-        Read-Host '  Tekan Enter setelah selesai'
-        $ok = Test-Connection 10.10.10.1 -Count 2 -Quiet
-        if (-not $ok) { Write-Warning 'Laptop belum bisa ping 10.10.10.1. Cek baris di atas.' }
-    } until ($ok)
+        Write-Step 'menunggu RTR-01 mati setelah instalasi...'
+        $deadline = (Get-Date).AddMinutes(30)
+        while ("$((Get-VM -Name 'RTR-01').State)" -ne 'Off') {
+            if ((Get-Date) -gt $deadline) { Stop-LabFileServer; throw 'RTR-01 belum mati 30 menit setelah instalasi dimulai. Cek konsol RTR-01.' }
+            Start-Sleep 10
+        }
+        Stop-LabFileServer
+        Write-Step 'lepas ISO, boot dari disk...'
+        $rtrDvd | Set-VMDvdDrive -Path $null
+        Set-VMFirmware -VMName 'RTR-01' -FirstBootDevice (Get-VMHardDiskDrive -VMName 'RTR-01')
+    } else { Write-Step 'RTR-01 sudah terinstal di disk.' }
+    if ("$((Get-VM -Name 'RTR-01').State)" -ne 'Running') { Start-VM -Name 'RTR-01' }
+    Write-Step 'menunggu RTR-01 (10.10.10.1)...'
+    $deadline = (Get-Date).AddMinutes(5)
+    while (-not (Test-Connection 10.10.10.1 -Count 1 -Quiet)) {
+        if ((Get-Date) -gt $deadline) { throw 'Laptop tidak bisa ping 10.10.10.1 5 menit setelah RTR-01 boot dari disk. Cek konsol RTR-01: ip addr.' }
+        Start-Sleep 5
+    }
+    Write-Host '  RTR-01 hidup dari disk: 10.10.10.1 / 10.20.20.1' -ForegroundColor Green
 }
 
 # ================================================================= FASE 3
@@ -1000,23 +1051,7 @@ Start-VM -Name $name -ErrorAction SilentlyContinue
 'VM-APP-01 menyala dari ISO.'
 '@
 
-    # Server file kecil di laptop agar VM-APP-01 bisa mengambil skrip dari repo (LF, bukan CRLF).
-    if (-not (Get-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -ErrorAction SilentlyContinue)) {
-        New-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -Direction Inbound -Protocol TCP -LocalPort $FilePort -Action Allow -Profile Any | Out-Null
-    }
-    $server = Start-Job -ArgumentList $ScriptsRoot, $FilePort -ScriptBlock {
-        param($root, $port)
-        $l = [System.Net.HttpListener]::new(); $l.Prefixes.Add("http://+:$port/"); $l.Start()
-        while ($l.IsListening) {
-            $c = $l.GetContext()
-            $p = Join-Path $root ($c.Request.Url.AbsolutePath.TrimStart('/') -replace '/', '\')
-            if (Test-Path $p -PathType Leaf) {
-                $b = [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($p) -replace "`r`n", "`n"))
-                $c.Response.OutputStream.Write($b, 0, $b.Length)
-            } else { $c.Response.StatusCode = 404 }
-            $c.Response.Close()
-        }
-    }
+    Start-LabFileServer
 
     Write-Host @"
 
@@ -1050,7 +1085,7 @@ Start-ClusterGroup -Name 'VM-APP-01' | Out-Null
     while (-not $up -and (Get-Date) -lt $deadline) {
         try { $r = Invoke-WebRequest 'http://10.10.10.100' -UseBasicParsing -TimeoutSec 5; $up = $r.Content -match 'masih hidup' } catch { Start-Sleep 10 }
     }
-    Stop-Job $server -ErrorAction SilentlyContinue; Remove-Job $server -Force -ErrorAction SilentlyContinue
+    Stop-LabFileServer
     if (-not $up) { throw 'Halaman VM-APP-01 belum muncul. Di konsol VM-APP-01, cek: cat /var/log/firstboot.log' }
     Write-Host '  VM-APP-01 hidup: http://10.10.10.100' -ForegroundColor Green
 }

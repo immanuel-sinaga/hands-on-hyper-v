@@ -6,7 +6,8 @@
 > - SCVMM ditambahkan **sebelum** VM-APP-01 dibuat (di jalur tutorial: sesudahnya). Microsoft menyebut menambah host
 >   sebelum ada workload sebagai cara paling aman (lihat `scripts/05-scvmm/README.md`, bagian MPIO).
 > - Laptop diberi IP 10.10.10.254 dan NAT sementara agar VM-APP-01 bisa mengunduh paket.
-> - RTR-01 berjalan langsung dari ISO (tidak diinstal ke disk).
+> - RTR-01 diinstal ke disk tanpa tanya-jawab (`rtr-01-install.sh`, hasilnya sama dengan
+>   `scripts/07-alpine/rtr-01-setup.sh`) dan diberi rute default ke laptop selama build, untuk NAT sementara.
 > - Password lab tersimpan sebagai teks biasa di `C:\Windows\Panther\unattend.xml` di setiap VM Windows.
 >   Pakai password khusus lab, jangan password asli.
 
@@ -24,7 +25,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 | Fase | Isi |
 |---|---|
 | 1 | Golden Image dari ISO, switch, 7 VM, unattend.xml |
-| 2 | NAT sementara + server file kecil, RTR-01 (ketik 3 baris) |
+| 2 | NAT sementara + server file kecil, RTR-01 diinstal ke disk (ketik 3 baris) |
 | 3-4 | DC-01 (forest vdc.lab), sites, akun `svc-vmm` + `svc-vmmhost`, VMMDKM, DC-02 |
 | 5 | Host Hyper-V (role, SET, join domain), SCVMM-01 join domain |
 | 6 | iSCSI Target + initiator; daftar MPIO untuk VMM diisi **sebelum** disk terhubung |
