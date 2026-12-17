@@ -1111,6 +1111,19 @@ if (-not (Get-ClusterGroup -Name 'CLU-SITEA-RB' -ErrorAction SilentlyContinue)) 
 }
 Start-ClusterGroup -Name 'CLU-SITEA-RB' | Out-Null
 Get-ClusterGroup -Name 'CLU-SITEA-RB' | Format-Table Name, State, OwnerNode
+# Cluster juga Replica Server (arah balik HV-DRC-01 -> CLU-SITEA, untuk Reverse Replication / failback).
+$store = 'C:\ClusterStorage\Volume1\Replica'
+New-Item -ItemType Directory -Path $store -Force | Out-Null
+$settings = @{ ReplicationEnabled = $true; AllowedAuthenticationType = 'Kerberos'; KerberosAuthenticationPort = 80
+               ReplicationAllowedFromAnyServer = $true; DefaultStorageLocation = $store }
+Set-VMReplicationServer @settings
+foreach ($n in (Get-ClusterNode).Name) {
+    Invoke-Command -ComputerName $n { Enable-NetFirewallRule -DisplayName 'Hyper-V Replica HTTP Listener (TCP-In)' }
+    $s = Get-VMReplicationServer -ComputerName $n
+    if (-not $s.ReplicationEnabled) { Set-VMReplicationServer -ComputerName $n @settings; $s = Get-VMReplicationServer -ComputerName $n }
+    '{0}: ReplicationEnabled={1}, Auth={2}, Port={3}, AnyServer={4}, Store={5}' -f $n, $s.ReplicationEnabled,
+        $s.AllowedAuthenticationType, $s.KerberosAuthenticationPort, $s.ReplicationAllowedFromAnyServer, $s.DefaultStorageLocation
+}
 '@
     Invoke-VM 'HV-DRC-01' $DomainCred {
         $ErrorActionPreference = 'Stop'
@@ -1144,6 +1157,21 @@ if ((Get-ClusterGroup -Name 'VM-APP-01').OwnerNode.Name -ne $env:COMPUTERNAME) {
         Set-VMNetworkAdapterFailoverConfiguration -VMName 'VM-APP-01' -IPv4Address 10.20.20.100 -IPv4SubnetMask 255.255.255.0 -IPv4DefaultGateway 10.20.20.1 -IPv4PreferredDNSServer 10.20.20.10
         Get-VMReplication -VMName 'VM-APP-01' | Format-Table VMName, State, Health, Mode
     }
+    # Arah balik: nama CLU-SITEA-RB baru dibuat di Site A; DC-02 (DNS utama HV-DRC-01) menerimanya setelah
+    # replikasi AD, dan jawaban "tidak ada" ikut di-cache. Ulangi hingga 10 menit, kosongkan cache tiap percobaan.
+    Write-Step 'uji arah balik HV-DRC-01 -> CLU-SITEA-RB (Kerberos, port 80)...'
+    $t = Invoke-VMAsDomainAdmin -VMName 'HV-DRC-01' -TimeoutMin 15 -Body @'
+$deadline = (Get-Date).AddMinutes(10); $ok = $false; $last = ''
+do {
+    Clear-DnsClientCache
+    try { Test-VMReplicationConnection -ReplicaServerName 'CLU-SITEA-RB.vdc.lab' -ReplicaServerPort 80 -AuthenticationType Kerberos -ErrorAction Stop | Out-Null; $ok = $true }
+    catch { $last = $_.Exception.Message; Start-Sleep -Seconds 30 }
+} until ($ok -or (Get-Date) -gt $deadline)
+"CEK-BALIK=$ok"
+if (-not $ok) { "terakhir: $last" }
+'@
+    if (($t -join "`n") -match 'CEK-BALIK=True') { Write-Host '  Arah balik siap: HV-DRC-01 -> CLU-SITEA-RB.vdc.lab' -ForegroundColor Green }
+    else { $t | ForEach-Object { Write-Host "    $_" }; Write-Warning 'Arah balik ke CLU-SITEA-RB belum bisa (replikasi Site A -> Site B tetap jalan). Ulangi cek ini nanti dari HV-DRC-01: Test-VMReplicationConnection -ReplicaServerName CLU-SITEA-RB.vdc.lab -ReplicaServerPort 80 -AuthenticationType Kerberos' }
 }
 
 # ================================================================= FASE 13

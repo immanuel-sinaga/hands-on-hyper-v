@@ -34,7 +34,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 | 9 | SCVMM 2025 (akun layanan `VDC\svc-vmm`, DKM `CN=VMMDKM,DC=vdc,DC=lab`) |
 | 10 | CLU-SITEA + HV-DRC-01 ke VMM dengan Run As `RA-vmm-host` (`VDC\svc-vmmhost`) |
 | 11 | VM-APP-01 di cluster (ketik 3 baris di konsolnya) |
-| 12 | Hyper-V Replica + IP failover |
+| 12 | Hyper-V Replica + IP failover; CLU-SITEA-RB juga Replica Server (arah balik untuk failback) |
 | 13 | Hapus NAT sementara, verifikasi cluster + VMM (LULUS/GAGAL), ringkasan |
 
 - Satu password dipakai untuk semua akun lab. Diminta di awal. Jangan memakai tanda kutip ganda (`"`).

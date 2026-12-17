@@ -75,4 +75,5 @@ Hal yang sama terjadi setelah Uji 3 (node crash): cek dan pulihkan replikasi den
 Setelah Unplanned Failover, VM-APP-01 berjalan di HV-DRC-01. Saat Site A menyala lagi, cluster bisa
 ikut menyalakan VM-APP-01 lama di Site A; matikan dulu salinan itu (`Stop-ClusterGroup VM-APP-01`)
 sebelum memulihkan. Untuk kembali ke Site A, gunakan *Reverse Replication* lalu *Planned Failover*
-(di luar cakupan video).
+(di luar cakupan video). Cluster sudah disiapkan sebagai Replica Server lewat broker, jadi di wizard
+Reverse Replication (Hyper-V Manager di HV-DRC-01) isi Replica server `CLU-SITEA-RB.vdc.lab`, port 80, Kerberos.

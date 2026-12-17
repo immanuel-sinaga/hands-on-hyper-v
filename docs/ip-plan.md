@@ -36,7 +36,7 @@ Tanpa VLAN: semua adapter *untagged*.
 | Domain FQDN / NetBIOS | vdc.lab / VDC | Menghindari masalah mDNS `.local` |
 | AD Sites & Subnets | Site-A-DC (10.10.10.0/24), Site-B-DRC (10.20.20.0/24) | DEFAULTIPSITELINK + Change Notification |
 | WSFC (CNO) | CLU-SITEA (10.10.10.30) | HV-NODE-01 + HV-NODE-02 |
-| Replica Broker | CLU-SITEA-RB (10.10.10.31) | Wajib untuk Hyper-V Replica di cluster |
+| Replica Broker | CLU-SITEA-RB (10.10.10.31) | Wajib untuk Hyper-V Replica di cluster; juga Replica Server cluster (Kerberos port 80, simpan di `C:\ClusterStorage\Volume1\Replica`) agar failback dari HV-DRC-01 bisa |
 | iSCSI LUN | LUN-Quorum (1 GB dynamic) | Disk Witness |
 | iSCSI LUN | LUN-CSV-01 (40 GB dynamic) | CSV `C:\ClusterStorage\Volume1`, tempat VM-APP-01 |
 | Akun layanan SCVMM | VDC\svc-vmm | Local Admin di SCVMM-01 (dan di ketiga host Hyper-V) |

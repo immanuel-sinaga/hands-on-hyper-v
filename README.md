@@ -98,6 +98,10 @@ perangkat MPIO yang ditulis VMM, agar menambahkan CLU-SITEA tidak memutus jalur 
 | 23 | `scripts/06-replica/03-Enable-AppReplication.ps1` | HV-NODE-01 |
 | 24 | `scripts/06-replica/04-DRC-FailoverIP.ps1` | HV-DRC-01 |
 
+Replikasi bisa dua arah: script 21 juga menjadikan cluster Replica Server lewat broker `CLU-SITEA-RB`
+(Kerberos port 80, penyimpanan di CSV), dan script 22 menguji koneksi dari HV-DRC-01 ke broker itu.
+Arah normal tetap CLU-SITEA → HV-DRC-01; arah balik dipakai untuk failback setelah failover.
+
 ### 7. Uji chaos
 `scripts/08-chaos-tests/` — urutan, tempat menjalankan, dan hasil yang diharapkan ada di
 [docs/chaos-tests.md](docs/chaos-tests.md).
