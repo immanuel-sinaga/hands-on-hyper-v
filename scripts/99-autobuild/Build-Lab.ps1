@@ -831,13 +831,22 @@ if ($WithSCVMM -and $StartPhase -le 8) {
     Write-Step "disk media di ${VmmVM}: ${G}:"
 
     # --- prasyarat di SCVMM-01: ruang disk, RAM, nama & WinRM host (VMM menghubungi host lewat jaringan)
+    # Nama CLU-SITEA didaftarkan di DNS sisi Site A saat fase 7; DC-02 (DNS utama SCVMM-01) baru menerimanya setelah
+    # replikasi AD. Jawaban "tidak ada" juga disimpan di cache klien DNS SCVMM-01. Jadi: ulangi hingga 10 menit,
+    # kosongkan cache sebelum tiap percobaan.
     $r = Invoke-VM $VmmVM $DomainCred {
-        $out = foreach ($h in 'HV-NODE-01', 'HV-NODE-02', 'HV-DRC-01', 'CLU-SITEA') {
-            $fq = "$h.vdc.lab"
-            $ip = try { @(Resolve-DnsName $fq -Type A -ErrorAction Stop | Where-Object IPAddress)[0].IPAddress } catch { $null }
-            $wr = if ($ip) { [bool](Test-NetConnection $fq -Port 5985 -WarningAction SilentlyContinue).TcpTestSucceeded } else { $false }
-            "$fq|$ip|$wr"
-        }
+        $deadline = (Get-Date).AddMinutes(10)
+        do {
+            Clear-DnsClientCache
+            $out = foreach ($h in 'HV-NODE-01', 'HV-NODE-02', 'HV-DRC-01', 'CLU-SITEA') {
+                $fq = "$h.vdc.lab"
+                $ip = try { @(Resolve-DnsName $fq -Type A -ErrorAction Stop | Where-Object IPAddress)[0].IPAddress } catch { $null }
+                $wr = if ($ip) { [bool](Test-NetConnection $fq -Port 5985 -WarningAction SilentlyContinue).TcpTestSucceeded } else { $false }
+                "$fq|$ip|$wr"
+            }
+            $ok = -not ($out | Where-Object { $_ -notmatch '\|True$' })
+            if (-not $ok) { Start-Sleep 30 }
+        } until ($ok -or (Get-Date) -gt $deadline)
         [pscustomobject]@{ FreeC = [math]::Round((Get-PSDrive C).Free / 1GB); MemGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1); Checks = @($out) }
     }
     Write-Step "SCVMM-01: C: kosong $($r.FreeC) GB, RAM terlihat $($r.MemGB) GB"
