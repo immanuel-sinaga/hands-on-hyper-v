@@ -5,9 +5,13 @@
     (simulasi mati listrik).
 
 .DESCRIPTION
-    Hasil yang diharapkan: WSFC mendeteksi heartbeat hilang (UDP 3343), lalu
-    VM-APP-01 di-restart otomatis di node yang tersisa. Ini restart, bukan migrasi:
-    ping akan putus selama VM boot ulang.
+    Hasil yang diharapkan: WSFC mendeteksi heartbeat hilang (UDP 3343) dalam hitungan detik.
+    Node yang mati ditandai Isolated dan VM-APP-01 menjadi Unmonitored: cluster menunggu
+    ResiliencyDefaultPeriod (default 240 detik) kalau-kalau node itu hanya putus sesaat.
+    Setelah itu VM-APP-01 di-restart otomatis di node yang tersisa. Ini restart, bukan migrasi:
+    ping putus selama deteksi + tunggu 240 detik + boot (gladi: +-4,5 menit sampai web kembali).
+    Cek nilainya:  (Get-Cluster).ResiliencyDefaultPeriod  dan  (Get-ClusterGroup VM-APP-01).ResiliencyPeriod
+    (-1 = ikut nilai cluster).
 
 .NOTES
     Jalankan di: laptop (L0).

@@ -13,11 +13,17 @@
 .NOTES
     Jalankan di: laptop (L0). Jalankan 01-New-LabSwitches.ps1 dulu.
     VM-APP-01 TIDAK dibuat di sini: ia VM nested di dalam cluster (lihat scripts/04-cluster).
+
+.EXAMPLE
+    # Laptop 64 GB: SCVMM-01 boleh memakai hingga 16 GB
+    .\02-New-LabVMs.ps1 -GoldenVhdPath <vhdx> -AlpineIsoPath <iso> -SCVMMMaxRam 16GB
 #>
 param(
     [Parameter(Mandatory)] [string]$GoldenVhdPath,   # Golden Image read-only
     [Parameter(Mandatory)] [string]$AlpineIsoPath,   # alpine-virt-x.y.z-x86_64.iso
-    [string]$LabPath = 'D:\HyperV-Lab'               # tempat VM & disk disimpan
+    [string]$LabPath = 'C:\HyperV-Lab',              # tempat VM & disk disimpan (sama dengan Build-Lab/Remove-Lab)
+    # RAM maksimum SCVMM-01 (dynamic, mulai 4 GB). 8 GB untuk laptop 32 GB; 12-16 GB untuk laptop 64 GB.
+    [ValidateRange(8589934592, 17179869184)] [long]$SCVMMMaxRam = 8GB   # 8 GB - 16 GB
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,8 +36,8 @@ $vms = @(
     @{ Name='HV-NODE-02'; Os='Windows'; Cpu=4; Ram=3GB;   RamMode='Static';  Nics=@(@{Name='Uplink-1'; Switch='vSW-SiteA'}, @{Name='Uplink-2'; Switch='vSW-SiteA'}); Nested=$true }
     @{ Name='DC-02';      Os='Windows'; Cpu=1; Ram=2GB;   RamMode='Dynamic'; Nics=@(@{Name='SiteB';    Switch='vSW-SiteB'}) }
     @{ Name='HV-DRC-01';  Os='Windows'; Cpu=4; Ram=3GB;   RamMode='Static';  Nics=@(@{Name='Uplink-1'; Switch='vSW-SiteB'}, @{Name='Uplink-2'; Switch='vSW-SiteB'}); Nested=$true; DataDisks=@(@{Name='Replica'; Size=40GB}) }
-    # SCVMM: dynamic, mulai 4 GB, maks 8 GB. Di laptop 64 GB naikkan $SCVMMMaxRam ke 12-16 GB.
-    @{ Name='SCVMM-01';   Os='Windows'; Cpu=4; Ram=4GB;   RamMode='Dynamic'; MaxRam=8GB; Nics=@(@{Name='SiteB'; Switch='vSW-SiteB'}); OsDiskSize=60GB }
+    # SCVMM: dynamic, mulai 4 GB, maks $SCVMMMaxRam (default 8 GB; laptop 64 GB: -SCVMMMaxRam 12GB s.d. 16GB).
+    @{ Name='SCVMM-01';   Os='Windows'; Cpu=4; Ram=4GB;   RamMode='Dynamic'; MaxRam=$SCVMMMaxRam; Nics=@(@{Name='SiteB'; Switch='vSW-SiteB'}); OsDiskSize=60GB }
 )
 
 if (-not (Get-Item $GoldenVhdPath).IsReadOnly) {

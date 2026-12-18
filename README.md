@@ -6,6 +6,8 @@ nested virtualization, Active Directory, SET Teaming, iSCSI + CSV, WSFC, SCVMM, 
 
 > ⚠️ **Hanya untuk lab.** Beberapa pilihan sengaja disederhanakan demi RAM laptop (mis. DC-01 merangkap
 > iSCSI Target, tanpa VLAN, replikasi dari server mana pun di domain). Jangan dipakai di produksi.
+> Microsoft sendiri menyatakan nested virtualization tidak cocok untuk Windows Server Failover Clustering
+> ([Nested virtualization](https://learn.microsoft.com/windows-server/virtualization/hyper-v/nested-virtualization)).
 >
 > Script belum diuji end-to-end di semua versi Windows Server. Jalankan bertahap, baca komentarnya,
 > dan cek hasilnya sebelum lanjut.
@@ -55,7 +57,7 @@ Kolom **Di mana** menunjukkan mesin tempat script dijalankan (PowerShell sebagai
 | 1 | Buat VM referensi Gen 2 dengan disk **40 GB**, instal Windows Server 2025, lalu `sysprep /generalize /oobe /shutdown` | VM referensi |
 | 2 | `scripts/00-host/00-Prepare-GoldenImage.ps1 -GoldenVhdPath <vhdx>` | Laptop |
 | 3 | `scripts/00-host/01-New-LabSwitches.ps1` | Laptop |
-| 4 | `scripts/00-host/02-New-LabVMs.ps1 -GoldenVhdPath <vhdx> -AlpineIsoPath <iso>` | Laptop |
+| 4 | `scripts/00-host/02-New-LabVMs.ps1 -GoldenVhdPath <vhdx> -AlpineIsoPath <iso>` (VM di `C:\HyperV-Lab`, ubah dengan `-LabPath`; laptop 64 GB: tambah `-SCVMMMaxRam 16GB`) | Laptop |
 
 ### 2. Router & Active Directory
 | # | Script | Di mana |

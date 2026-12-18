@@ -10,7 +10,7 @@ sehingga lab bisa dipakai lagi untuk rekaman. `-Commit` mengunci failover (tidak
 |---|---|---|---|---|
 | 1 | SET Teaming HA | Laptop: `Test1-SET-Teaming.ps1` | DC-01: `ping -t 10.10.10.21` | Koneksi tetap hidup lewat Uplink-2. 0–2 ping bisa hilang saat link-state terdeteksi (gladi: 0 dari 50). |
 | 2 | Live Migration | HV-NODE-01/02: `Test2-Live-Migration.ps1` | DC-01: `ping -t 10.10.10.100` + browser | VM-APP-01 pindah node tanpa downtime yang terasa: 0–1 ping bisa hilang saat VM dijeda sesaat di akhir migrasi. |
-| 3 | Node Hard Crash | Laptop: `Test3-Node-Hard-Crash.ps1 -OwnerNode HV-NODE-02` (pemilik VM setelah Uji 2; cek dulu dengan `Get-ClusterGroup VM-APP-01`) | Failover Cluster Manager / SCVMM | Heartbeat hilang → VM-APP-01 **restart** otomatis di node lain (ping putus selama deteksi + boot; gladi: ±4,5 menit sampai web kembali). |
+| 3 | Node Hard Crash | Laptop: `Test3-Node-Hard-Crash.ps1 -OwnerNode HV-NODE-02` (pemilik VM setelah Uji 2; cek dulu dengan `Get-ClusterGroup VM-APP-01`) | Failover Cluster Manager / SCVMM | Heartbeat hilang → VM-APP-01 **Unmonitored**, cluster menunggu `ResiliencyDefaultPeriod` (default 240 detik) → VM **restart** otomatis di node lain (ping putus selama deteksi + tunggu + boot; gladi: ±4,5 menit sampai web kembali). |
 | 4 | Site A Disaster | Laptop: `-Step Isolate` (putus link + matikan DC-01, HV-NODE-01/02), lalu HV-DRC-01: `-Step Failover`, kemudian `-Step Commit` | SCVMM-01 / DC-02: `ping 10.20.20.100` | Site A padam, Site B tetap hidup, VM-APP-01 boot di HV-DRC-01 dengan IP 10.20.20.100. |
 
 > **Urutan penting:** Uji 2 memindahkan VM-APP-01 ke HV-NODE-02. Di Uji 3, matikan node yang
@@ -33,7 +33,17 @@ sehingga lab bisa dipakai lagi untuk rekaman. `-Commit` mengunci failover (tidak
   dijeda sesaat (blackout) untuk menyalin sisa memori, sehingga koneksi TCP bertahan dan paling banyak
   satu ping hilang.
   Hard crash tidak memberi waktu menyalin apa pun: cluster hanya bisa menyalakan ulang VM di node lain.
-  RPO tetap nol (disk ada di CSV bersama), tetapi RTO = waktu boot VM.
+  RPO tetap nol (disk ada di CSV bersama), tetapi RTO = deteksi heartbeat + masa tunggu resiliensi + waktu boot VM.
+- **Kenapa Uji 3 ±4,5 menit:** sejak Windows Server 2016 (*VM Compute Resiliency*), node yang hilang
+  ditandai *Isolated* dan VM-nya *Unmonitored*. Cluster menunggu `ResiliencyDefaultPeriod` (default 240 detik)
+  kalau-kalau node itu hanya putus sesaat, baru memindahkan VM. 240 detik + boot Alpine ≈ 4,5 menit.
+  Saat gladi, pastikan status *Unmonitored* memang terlihat di Failover Cluster Manager. Cek nilainya:
+  `(Get-Cluster).ResiliencyDefaultPeriod` dan `(Get-ClusterGroup VM-APP-01).ResiliencyPeriod` (-1 = ikut nilai cluster).
+  Nilainya bisa diturunkan (mis. `(Get-ClusterGroup VM-APP-01).ResiliencyPeriod = 60`), tetapi angka gladi
+  ±4,5 menit tidak berlaku lagi, dan di produksi masa tunggu ini sengaja ada untuk menahan failover akibat
+  gangguan jaringan sesaat. Jika diubah, sebutkan di video.
+- **Uji 3 vs Uji 4:** Uji 4 bisa lebih cepat (gladi: VM terjangkau 48 detik setelah failover) karena
+  Unplanned Failover dijalankan manual dan langsung, tanpa masa tunggu resiliensi.
 - **Uji 4:** Hyper-V Replica asinkron (interval 30 detik), jadi data yang belum terkirim bisa hilang (RPO > 0).
   Sebagai gantinya, tidak butuh storage bersama dan bisa lintas situs.
 - **Split-brain (Uji 3):** dengan 2 node, cluster butuh suara ketiga (Disk Witness 1 GB) agar node
@@ -77,3 +87,8 @@ ikut menyalakan VM-APP-01 lama di Site A; matikan dulu salinan itu (`Stop-Cluste
 sebelum memulihkan. Untuk kembali ke Site A, gunakan *Reverse Replication* lalu *Planned Failover*
 (di luar cakupan video). Cluster sudah disiapkan sebagai Replica Server lewat broker, jadi di wizard
 Reverse Replication (Hyper-V Manager di HV-DRC-01) isi Replica server `CLU-SITEA-RB.vdc.lab`, port 80, Kerberos.
+
+> **Catatan IP saat failback:** `hv_set_ifconfig` menulis 10.20.20.100 secara permanen ke
+> `/etc/network/interfaces` di VM-APP-01. Saat kembali ke Site A, VM tidak otomatis memakai 10.10.10.100 lagi.
+> Atur Failover TCP/IP 10.10.10.100 (gateway 10.10.10.1, DNS 10.10.10.10) pada VM replika di sisi cluster
+> setelah Reverse Replication, atau ubah IP-nya manual di konsol VM.

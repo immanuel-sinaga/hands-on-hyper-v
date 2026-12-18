@@ -23,7 +23,7 @@
 #>
 param(
     [Parameter(Mandatory)]
-    [string]$GoldenVhdPath   # contoh: D:\HyperV-Lab\Golden\WS2025-Golden.vhdx
+    [string]$GoldenVhdPath   # contoh: C:\HyperV-Lab\Golden\WS2025-Golden.vhdx
 )
 
 if (-not (Test-Path $GoldenVhdPath)) { throw "File tidak ditemukan: $GoldenVhdPath" }
