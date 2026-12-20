@@ -6,7 +6,11 @@
 # yang ditulis daemon (berisi DEVICE=, IPADDR=, NETMASK= atau PREFIX=, GATEWAY=, DNS1=).
 # Alpine tidak punya skrip bawaan untuk ini, jadi kita menulis /etc/network/interfaces sendiri.
 #
-# Pasang dengan vm-app-01-setup.sh. WAJIB diuji (failover uji/test failover) sebelum merekam.
+# Pasang dengan vm-app-01-setup.sh. WAJIB diuji sebelum merekam: 08-chaos-tests/Test0-TestFailover.ps1
+# (Test Failover di HV-DRC-01) harus melaporkan IP 10.20.20.100. Jika gagal, lihat /var/log/hv_set_ifconfig.log.
+#
+# Video     : Scene 7.3 (IP failover), ditunjukkan sekilas
+# Salinan   : 99-autobuild memakai file ini secara langsung untuk uji cepat.
 
 LOG=/var/log/hv_set_ifconfig.log
 CFG="${1:-}"
