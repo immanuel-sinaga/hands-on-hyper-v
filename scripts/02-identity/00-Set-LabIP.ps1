@@ -52,7 +52,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'pemeriksaan'
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Lihat README (langkah IP & nama). Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
+    Write-Host '        Lihat README langkah 6, 9, 10 (IP & nama). Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
     Write-Host '        yang sudah sesuai akan dilewati.' -ForegroundColor Yellow
     break
 }

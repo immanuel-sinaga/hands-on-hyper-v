@@ -29,8 +29,9 @@
     atau memakai data lama.
 
     Di video (Scene 8.5) dilakukan lewat GUI: Hyper-V Manager laptop (RTR-01 > SiteA > Not connected; Turn Off
-    ketiga VM Site A), lalu Hyper-V Manager di HV-DRC-01 > VM-APP-01 > Replication > Failover. Perintahnya
-    (slide 15) sama dengan isi skrip ini.
+    ketiga VM Site A), lalu Hyper-V Manager di HV-DRC-01 > VM-APP-01 > Replication > Failover. Commit di GUI:
+    Replication > Remove Recovery Points (= Complete-VMFailover); batal: Replication > Cancel Failover
+    (= Stop-VMFailover). Perintahnya (slide 15) sama dengan isi skrip ini.
 
     Pemeriksaan dulu di setiap bagian; jika tidak sesuai, skrip menjelaskan dan berhenti tanpa mengubah apa pun.
 
