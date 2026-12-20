@@ -107,6 +107,7 @@ Arah normal tetap CLU-SITEA → HV-DRC-01; arah balik dipakai untuk failback set
 ### 7. Uji chaos
 `scripts/08-chaos-tests/` — urutan, tempat menjalankan, dan hasil yang diharapkan ada di
 [docs/chaos-tests.md](docs/chaos-tests.md).
+Pemulihan setelah uji (sebelum Uji 4, dan setelah gladi Uji 4): `scripts/08-chaos-tests/Restore-AfterTests.ps1` dari laptop.
 
 ## Tips rekaman
 
