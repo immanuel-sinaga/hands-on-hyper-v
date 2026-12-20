@@ -38,7 +38,8 @@
     ---------------------------------------------------------------------------------------------------
 
 .NOTES
-    Video       : Scene 6.1 (SCVMM): satu kalimat: "akun VMM harus admin di setiap host, skrip sudah mengaturnya"
+    Video       : Scene 4.1 (time-lapse bersama skrip host lainnya) dan 6.1 (SCVMM): satu kalimat:
+                  "akun VMM harus admin di setiap host, skrip sudah mengaturnya"
     Jalankan di : HV-NODE-01, HV-NODE-02, HV-DRC-01 (login sebagai VDC\Administrator)
     Sebelumnya  : 04-Join-Domain.ps1 (restart); 02-DC01-Sites-And-Accounts.ps1 di DC-01 (membuat kedua akun)
     Sesudahnya  : 04-storage (node cluster) atau, untuk HV-DRC-01, langsung siap ditambahkan ke SCVMM

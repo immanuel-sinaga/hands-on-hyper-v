@@ -54,7 +54,7 @@ tanpa mengubah apa pun. Yang sudah dikerjakan manual dan sesuai akan dilewati. P
 | 11 | `scripts/03-hyperv-hosts/01-HyperVHost-Install-Role.ps1` (restart otomatis) | 3 host Hyper-V | 4.1 |
 | 12 | `scripts/03-hyperv-hosts/02-New-SETSwitch.ps1 -NewName <host>` → restart | 3 host Hyper-V | 4.1 |
 | 13 | `scripts/02-identity/04-Join-Domain.ps1` | 3 host Hyper-V | 4.1 |
-| 14 | `scripts/06-scvmm/01-Hosts-Prepare-For-VMM.ps1` | 3 host Hyper-V | 6.1 |
+| 14 | `scripts/06-scvmm/01-Hosts-Prepare-For-VMM.ps1` | 3 host Hyper-V | 4.1, 6.1 |
 | 15 | `scripts/04-storage/01-DC01-iSCSI-Target.ps1` | DC-01 | 4.2 |
 | 16 | `scripts/04-storage/02-Node-iSCSI-Initiator.ps1` (2x jika diminta restart) | HV-NODE-01, -02 | 4.2 |
 | 17 | `scripts/05-cluster/01-New-Cluster.ps1` | HV-NODE-01 | 5.1–5.2 |

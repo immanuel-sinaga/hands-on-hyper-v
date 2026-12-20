@@ -152,7 +152,7 @@ if (-not (Get-NetIPAddress -InterfaceAlias $ifA -IPAddress 10.10.10.254 -ErrorAc
 foreach ($v in 'RTR-01', 'DC-01', 'DC-02', 'SCVMM-01', 'HV-DRC-01' + $Nodes) {
     if ((Get-VM -Name $v).State -ne 'Running') { throw "$v tidak Running. Nyalakan dulu semua VM lab." }
 }
-# Sisa Test Failover dari Test0 (VM 'VM-APP-01 - Test') di HV-DRC-01: hentikan dulu.
+# Sisa Test Failover dari 05-Test-FailoverIP.ps1 (VM 'VM-APP-01 - Test') di HV-DRC-01: hentikan dulu.
 $leftover = Invoke-VM 'HV-DRC-01' { @(Get-VM | Where-Object Name -like 'VM-APP-01*Test*').Name }
 if ($leftover) {
     Write-Step "menghentikan Test Failover yang tersisa: $($leftover -join ', ')"

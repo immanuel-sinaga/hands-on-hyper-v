@@ -11,6 +11,8 @@
     Di video (Scene 7.2) pengaturan ini dibuat manual: Hyper-V Manager (HV-DRC-01) > Hyper-V Settings >
     Replication Configuration: Enable as a Replica server; Use Kerberos (HTTP), port 80; Allow replication
     from any authenticated server, storage R:\Replica. Menjalankan skrip ini setelah langkah manual aman.
+    Jalur manual butuh disk R: lebih dulu: Disk Management > disk 40 GB > Online, Initialize (GPT),
+    New Simple Volume, huruf R, label "Replica", lalu buat folder R:\Replica.
 
     Di akhir: uji koneksi arah balik ke CLU-SITEA-RB (dipakai saat Reverse Replication / failback), diulang
     hingga 10 menit karena nama broker baru bisa belum ada di DNS Site B (DC-02) sesaat setelah dibuat.
