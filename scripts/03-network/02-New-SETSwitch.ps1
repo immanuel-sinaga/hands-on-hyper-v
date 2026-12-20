@@ -5,22 +5,17 @@
     lalu memberi IP pada vNIC host (vEthernet (SET-vSwitch)).
 
 .EXAMPLE
-    # HV-NODE-01
-    .\02-New-SETSwitch.ps1 -NewName HV-NODE-01 -IPAddress 10.10.10.21 -Gateway 10.10.10.1 -Dns 10.10.10.10,10.20.20.10
-    # HV-NODE-02
-    .\02-New-SETSwitch.ps1 -NewName HV-NODE-02 -IPAddress 10.10.10.22 -Gateway 10.10.10.1 -Dns 10.10.10.10,10.20.20.10
-    # HV-DRC-01
-    .\02-New-SETSwitch.ps1 -NewName HV-DRC-01  -IPAddress 10.20.20.21 -Gateway 10.20.20.1 -Dns 10.20.20.10,10.10.10.10
+    .\02-New-SETSwitch.ps1 -NewName HV-NODE-01
+    .\02-New-SETSwitch.ps1 -NewName HV-NODE-02
+    .\02-New-SETSwitch.ps1 -NewName HV-DRC-01
+    # IP, gateway, dan DNS diambil dari rencana lab di 01-active-directory\00-Set-LabIP.ps1.
 
 .NOTES
     Jalankan di: host Hyper-V nested, setelah 01-HyperVHost-Install-Role.ps1 dan restart.
     Koneksi jaringan putus sebentar saat switch dibuat; jalankan dari konsol VM (VMConnect).
 #>
 param(
-    [Parameter(Mandatory)] [string]$NewName,
-    [Parameter(Mandatory)] [string]$IPAddress,
-    [Parameter(Mandatory)] [string]$Gateway,
-    [Parameter(Mandatory)] [string[]]$Dns
+    [Parameter(Mandatory)] [ValidateSet('HV-NODE-01', 'HV-NODE-02', 'HV-DRC-01')] [string]$NewName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,7 +43,7 @@ Get-VMSwitchTeam -Name 'SET-vSwitch' | Format-List Name, NetAdapterInterfaceDesc
 
 & "$PSScriptRoot\..\01-active-directory\00-Set-LabIP.ps1" `
     -NewName $NewName `
-    -InterfaceAlias 'vEthernet (SET-vSwitch)' `
-    -IPAddress $IPAddress -Gateway $Gateway -Dns $Dns
+    -InterfaceAlias 'vEthernet (SET-vSwitch)'
+if ($LASTEXITCODE -eq 1) { exit 1 }   # 00-Set-LabIP menemukan masalah dan sudah menjelaskannya
 
 Write-Host 'Restart, lalu join domain dengan 01-active-directory\04-Join-Domain.ps1.' -ForegroundColor Yellow

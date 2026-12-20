@@ -2,7 +2,7 @@
 
 Urutan di SCVMM-01 (Site B, 10.20.20.40):
 
-1. `00-Set-LabIP.ps1` → `04-Join-Domain.ps1` (dari `scripts/01-active-directory`), lalu jadikan akun layanan
+1. `00-Set-LabIP.ps1 -NewName SCVMM-01` → restart → `04-Join-Domain.ps1` (dari `scripts/01-active-directory`), lalu jadikan akun layanan
    VMM admin lokal di SCVMM-01 (PowerShell sebagai VDC\Administrator):
    `Add-LocalGroupMember -Group Administrators -Member 'VDC\svc-vmm'`
 2. Instal **Windows ADK** (Deployment Tools + Windows PE add-on) untuk Windows 11 / Windows Server 2025.

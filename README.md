@@ -63,17 +63,17 @@ Kolom **Di mana** menunjukkan mesin tempat script dijalankan (PowerShell sebagai
 | # | Script | Di mana |
 |---|---|---|
 | 5 | Instal Alpine (`setup-alpine`), lalu `scripts/07-alpine/rtr-01-setup.sh` | RTR-01 |
-| 6 | `00-Set-LabIP.ps1 -NewName DC-01 -IPAddress 10.10.10.10 -Gateway 10.10.10.1 -Dns 127.0.0.1` → restart | DC-01 |
+| 6 | `00-Set-LabIP.ps1 -NewName DC-01` (IP, gateway, DNS diambil dari rencana lab) → restart | DC-01 |
 | 7 | `01-DC01-New-Forest.ps1` | DC-01 |
 | 8 | `02-DC01-Sites-And-Accounts.ps1` | DC-01 |
-| 9 | `00-Set-LabIP.ps1 -NewName DC-02 -IPAddress 10.20.20.10 -Gateway 10.20.20.1 -Dns 10.10.10.10` → restart | DC-02 |
-| 10 | `03-DC02-Add-DomainController.ps1`, lalu atur DNS kedua DC: DC-01 → `10.10.10.10, 10.20.20.10`, DC-02 → `10.20.20.10, 10.10.10.10` | DC-02 / DC-01 |
+| 9 | `00-Set-LabIP.ps1 -NewName DC-02` → restart | DC-02 |
+| 10 | `03-DC02-Add-DomainController.ps1`; setelah DC-02 restart, jalankan lagi `00-Set-LabIP.ps1 -NewName DC-02` di DC-02 dan `-NewName DC-01` di DC-01 (DNS ke urutan akhir) | DC-02 / DC-01 |
 
 ### 3. Host Hyper-V & jaringan (HV-NODE-01, HV-NODE-02, HV-DRC-01)
 | # | Script | Di mana |
 |---|---|---|
 | 11 | `scripts/03-network/01-HyperVHost-Install-Role.ps1` (restart otomatis) | tiap host |
-| 12 | `scripts/03-network/02-New-SETSwitch.ps1 -NewName ... -IPAddress ...` → restart | tiap host |
+| 12 | `scripts/03-network/02-New-SETSwitch.ps1 -NewName <HV-NODE-01 / HV-NODE-02 / HV-DRC-01>` → restart | tiap host |
 | 13 | `scripts/01-active-directory/04-Join-Domain.ps1` | tiap host |
 | 14 | `scripts/01-active-directory/05-HyperVHost-PostJoin.ps1` | tiap host |
 
