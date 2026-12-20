@@ -33,7 +33,7 @@
 .NOTES
     Video       : Scene 4.2 (iSCSI & CSV), dengan skrip; bukti di Disk Management (disk 1 GB dan 40 GB, offline)
     Jalankan di : HV-NODE-01 dan HV-NODE-02 sebagai VDC\Administrator; jalankan 2x jika diminta restart
-    Sebelumnya  : 01-DC01-iSCSI-Target.ps1 di DC-01; node sudah join domain (04-Join-Domain.ps1)
+    Sebelumnya  : 01-DC01-iSCSI-Target.ps1 di DC-01; node sudah selesai 03-hyperv-hosts\01-Setup-HyperVHost.ps1
     Sesudahnya  : 05-cluster\01-New-Cluster.ps1 di HV-NODE-01 (atau manual di Failover Cluster Manager)
     Pemulihan   : iSCSI Initiator > Targets > Disconnect; Favorite Targets > Remove
 #>
@@ -45,7 +45,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'pemeriksaan'
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Lihat README langkah 16. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
+    Write-Host '        Lihat README langkah 13. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
     Write-Host '        yang sudah sesuai akan dilewati.' -ForegroundColor Yellow
     break
 }
@@ -75,10 +75,10 @@ if (-not $NodeIp.ContainsKey($name)) {
     Add-Problem 'Mesin' $name 'HV-NODE-01 atau HV-NODE-02' 'jalankan skrip ini di kedua node cluster (bukan HV-DRC-01: host DR tidak memakai disk bersama)'
 } else {
     if (-not $cs.PartOfDomain -or $cs.Domain -ne 'vdc.lab') {
-        Add-Problem 'Keanggotaan domain' $(if ($cs.PartOfDomain) { $cs.Domain } else { 'WORKGROUP' }) 'vdc.lab' 'jalankan 04-Join-Domain.ps1 dulu'
+        Add-Problem 'Keanggotaan domain' $(if ($cs.PartOfDomain) { $cs.Domain } else { 'WORKGROUP' }) 'vdc.lab' 'jalankan 03-hyperv-hosts\01-Setup-HyperVHost.ps1 sampai selesai'
     }
     if (-not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $NodeIp[$name] -ErrorAction SilentlyContinue)) {
-        Add-Problem "IP $name" '(tidak ada)' $NodeIp[$name] 'target iSCSI hanya mengizinkan IP .21/.22: jalankan 02-New-SETSwitch.ps1 -NewName <nama host ini>'
+        Add-Problem "IP $name" '(tidak ada)' $NodeIp[$name] 'target iSCSI hanya mengizinkan IP .21/.22: jalankan 03-hyperv-hosts\01-Setup-HyperVHost.ps1'
     }
 }
 if (-not (Test-Port $TargetPortal 3260)) {

@@ -40,8 +40,9 @@
 .NOTES
     Video       : Scene 4.1 (time-lapse bersama skrip host lainnya) dan 6.1 (SCVMM): satu kalimat:
                   "akun VMM harus admin di setiap host, skrip sudah mengaturnya"
-    Jalankan di : HV-NODE-01, HV-NODE-02, HV-DRC-01 (login sebagai VDC\Administrator)
-    Sebelumnya  : 04-Join-Domain.ps1 (restart); 02-DC01-Sites-And-Accounts.ps1 di DC-01 (membuat kedua akun)
+    Jalankan di : HV-NODE-01, HV-NODE-02, HV-DRC-01; dipanggil otomatis oleh 03-hyperv-hosts\01-Setup-HyperVHost.ps1
+                  (tahap terakhir), bisa juga dijalankan sendiri
+    Sebelumnya  : join domain (restart); 02-DC01-Sites-And-Accounts.ps1 di DC-01 (membuat kedua akun)
     Sesudahnya  : 04-storage (node cluster) atau, untuk HV-DRC-01, langsung siap ditambahkan ke SCVMM
     Pemulihan   : Remove-LocalGroupMember -SID S-1-5-32-544 -Member 'VDC\svc-vmmhost' (dan svc-vmm);
                   Enable-ScheduledTask -TaskName ServerManager
@@ -51,7 +52,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'pemeriksaan'
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Lihat README langkah 14. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
+    Write-Host '        Lihat README langkah 11. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
     Write-Host '        yang sudah sesuai akan dilewati.' -ForegroundColor Yellow
     break
 }
@@ -85,7 +86,7 @@ if ($env:COMPUTERNAME -notin $Hosts) {
 }
 $cs = Get-CimInstance Win32_ComputerSystem
 if (-not $cs.PartOfDomain -or $cs.Domain -ne 'vdc.lab') {
-    Add-Problem 'Keanggotaan domain' $(if ($cs.PartOfDomain) { $cs.Domain } else { 'WORKGROUP' }) 'vdc.lab' 'jalankan 04-Join-Domain.ps1 dulu'
+    Add-Problem 'Keanggotaan domain' $(if ($cs.PartOfDomain) { $cs.Domain } else { 'WORKGROUP' }) 'vdc.lab' 'jalankan 03-hyperv-hosts\01-Setup-HyperVHost.ps1 sampai tahap join domain'
 }
 $sids = @{}
 if (-not $Problems.Count) {

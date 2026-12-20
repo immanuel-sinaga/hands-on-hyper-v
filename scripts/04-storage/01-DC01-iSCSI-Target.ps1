@@ -22,7 +22,7 @@
 .NOTES
     Video       : Scene 4.2 (iSCSI & CSV), dengan skrip; bukti di Server Manager > File and Storage Services > iSCSI
     Jalankan di : DC-01, PowerShell sebagai Administrator
-    Sebelumnya  : 02-DC01-Sites-And-Accounts.ps1; host Hyper-V sudah punya IP (.21/.22) lewat 02-New-SETSwitch.ps1
+    Sebelumnya  : 02-DC01-Sites-And-Accounts.ps1; host Hyper-V sudah punya IP (.21/.22) lewat 03-hyperv-hosts\01-Setup-HyperVHost.ps1
     Sesudahnya  : 02-Node-iSCSI-Initiator.ps1 di HV-NODE-01 dan HV-NODE-02
     Pemulihan   : Server Manager > iSCSI: hapus target/virtual disk; file .vhdx di <drive>:\iSCSI
 #>
@@ -34,7 +34,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'pemeriksaan'
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Lihat README langkah 15. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
+    Write-Host '        Lihat README langkah 12. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
     Write-Host '        yang sudah ada dan sesuai akan dilewati.' -ForegroundColor Yellow
     break
 }

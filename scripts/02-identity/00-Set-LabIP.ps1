@@ -22,7 +22,7 @@
     Skrip tidak pernah menimpa nilai yang diketik orang.
 
     Host Hyper-V (HV-NODE-01, HV-NODE-02, HV-DRC-01): IP dipasang di vNIC SET, bukan di adapter fisik.
-    Skrip ini dipanggil oleh scripts/03-hyperv-hosts/02-New-SETSwitch.ps1; tidak perlu dijalankan sendiri.
+    Skrip ini dipanggil oleh scripts/03-hyperv-hosts/01-Setup-HyperVHost.ps1; tidak perlu dijalankan sendiri.
 
     Cara manual seperti di video (Scene 3.1, DC-01):
       ncpa.cpl > adapter > Properties > IPv4: 10.10.10.10 / 255.255.255.0, gateway 10.10.10.1, DNS 127.0.0.1;
@@ -52,7 +52,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'pemeriksaan'
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Lihat README langkah 6, 9, 10 (IP & nama). Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
+    Write-Host '        Lihat README langkah 6, 9, 10, 11 (IP & nama). Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
     Write-Host '        yang sudah sesuai akan dilewati.' -ForegroundColor Yellow
     break
 }
@@ -91,7 +91,7 @@ if (-not $Plan.ContainsKey($NewName)) {
     # --- adapter
     if ($p.SetHost -and $InterfaceAlias -ne $SetAlias) {
         Add-Problem "Adapter untuk $NewName" $(if ($InterfaceAlias) { $InterfaceAlias } else { '(tidak disebut)' }) $SetAlias `
-            'host Hyper-V mendapat IP di vNIC SET: jalankan scripts/03-hyperv-hosts/02-New-SETSwitch.ps1 (skrip itu memanggil skrip ini)'
+            'host Hyper-V mendapat IP di vNIC SET: jalankan scripts/03-hyperv-hosts/01-Setup-HyperVHost.ps1 (skrip itu memanggil skrip ini)'
     }
     $adapter = $null
     if ($InterfaceAlias) {

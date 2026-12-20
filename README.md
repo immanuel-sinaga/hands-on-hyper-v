@@ -51,29 +51,27 @@ tanpa mengubah apa pun. Yang sudah dikerjakan manual dan sesuai akan dilewati. P
 | 8 | `scripts/02-identity/02-DC01-Sites-And-Accounts.ps1` | DC-01 | 3.3 |
 | 9 | `00-Set-LabIP.ps1 -NewName DC-02` → restart | DC-02 | 3.1 |
 | 10 | `03-DC02-Add-DomainController.ps1`; setelah restart, `00-Set-LabIP.ps1` lagi di DC-02 dan DC-01 (DNS akhir) | DC-02 / DC-01 | 3.4 |
-| 11 | `scripts/03-hyperv-hosts/01-HyperVHost-Install-Role.ps1` (restart otomatis) | 3 host Hyper-V | 4.1 |
-| 12 | `scripts/03-hyperv-hosts/02-New-SETSwitch.ps1 -NewName <host>` → restart | 3 host Hyper-V | 4.1 |
-| 13 | `scripts/02-identity/04-Join-Domain.ps1` | 3 host Hyper-V | 4.1 |
-| 14 | `scripts/06-scvmm/01-Hosts-Prepare-For-VMM.ps1` | 3 host Hyper-V | 4.1, 6.1 |
-| 15 | `scripts/04-storage/01-DC01-iSCSI-Target.ps1` | DC-01 | 4.2 |
-| 16 | `scripts/04-storage/02-Node-iSCSI-Initiator.ps1` (2x jika diminta restart) | HV-NODE-01, -02 | 4.2 |
-| 17 | `scripts/05-cluster/01-New-Cluster.ps1` | HV-NODE-01 | 5.1–5.2 |
-| 18 | `scripts/01-router/rtr-01-temp-internet.sh on` (NIC sementara di Default Switch) | RTR-01 | 5.3 |
-| 19 | `scripts/05-cluster/02-New-AppVM.ps1`, `setup-alpine`, lalu `vm-app-01-setup.sh` | HV-NODE-01 → VM-APP-01 | 5.3 |
-| 20 | `rtr-01-temp-internet.sh off`, hapus NIC sementara | RTR-01 / laptop | — |
-| — | SCVMM-01: `00-Set-LabIP.ps1 -NewName SCVMM-01`, join domain, ADK, SQL, VMM (catatan lengkap di header langkah 14) | SCVMM-01 | 6.1 |
+| 11 | `scripts/03-hyperv-hosts/01-Setup-HyperVHost.ps1 -NewName <host>`; jalankan lagi setelah setiap restart sampai "selesai" (nama adapter, role, SET, IP, join, akun SCVMM) | 3 host Hyper-V | 4.1 |
+| 12 | `scripts/04-storage/01-DC01-iSCSI-Target.ps1` | DC-01 | 4.2 |
+| 13 | `scripts/04-storage/02-Node-iSCSI-Initiator.ps1` (2x jika diminta restart) | HV-NODE-01, -02 | 4.2 |
+| 14 | `scripts/05-cluster/01-New-Cluster.ps1` | HV-NODE-01 | 5.1–5.2 |
+| 15 | `scripts/01-router/rtr-01-temp-internet.sh on` (NIC sementara di Default Switch) | RTR-01 | 5.3 |
+| 16 | `scripts/05-cluster/02-New-AppVM.ps1`, `setup-alpine`, lalu `vm-app-01-setup.sh` | HV-NODE-01 → VM-APP-01 | 5.3 |
+| 17 | `rtr-01-temp-internet.sh off`, hapus NIC sementara | RTR-01 / laptop | — |
+| — | SCVMM-01: `00-Set-LabIP.ps1 -NewName SCVMM-01`, `04-Join-Domain.ps1`, ADK, SQL, VMM (catatan lengkap di header `scripts/06-scvmm/01-Hosts-Prepare-For-VMM.ps1`) | SCVMM-01 | 6.1 |
 | — | SQL memory: `sqlcmd -S localhost -E -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'max server memory (MB)',2048; RECONFIGURE;"` (4096 di laptop 64 GB) | SCVMM-01 | 6.1 |
-| 21 | `scripts/07-replica/01-Cluster-ReplicaBroker.ps1` | HV-NODE-01 | 7.2 |
-| 22 | `scripts/07-replica/02-DRC-ReplicaServer.ps1` | HV-DRC-01 | 7.2 |
-| 23 | `scripts/07-replica/03-Enable-AppReplication.ps1` | HV-NODE-01 | 7.2 |
-| 24 | `scripts/07-replica/04-DRC-FailoverIP.ps1`, lalu `05-Test-FailoverIP.ps1` dari laptop (wajib sebelum merekam) | HV-DRC-01 / laptop | 7.3 |
+| 18 | `scripts/07-replica/01-Setup-Replication.ps1` (HV-DRC-01 diatur dari jarak jauh; Broker, arah balik, firewall, replikasi, IP failover) | HV-NODE-01 | 7.2–7.3 |
+| 19 | `scripts/07-replica/02-Test-FailoverIP.ps1` (wajib sebelum merekam) | Laptop | — |
 | — | Uji chaos `scripts/08-chaos-tests/Test1`–`Test4`; pemulihan: `Restore-AfterTests.ps1` dari laptop | lihat header | 8.2–8.5 |
 
 ## Memindahkan file ke VM lab
 
 VM lab tidak punya internet. **VM Windows:** dari laptop,
 `Enable-VMIntegrationService -VMName <VM> -Name 'Guest Service Interface'`, lalu
-`Copy-VMFile -Name <VM> -SourcePath <file> -DestinationPath C:\Lab\ -FileSource Host -CreateFullPath`.
+`Copy-VMFile -Name <VM> -SourcePath <file> -DestinationPath C:\Lab\<nama file> -FileSource Host -CreateFullPath`.
+Beberapa script memanggil script lain lewat path relatif (mis. `01-Setup-HyperVHost.ps1` memanggil
+`00-Set-LabIP.ps1`), jadi salin seluruh folder `scripts` sekaligus. Dari folder repo di laptop:
+`Get-ChildItem scripts -Recurse -File | ForEach-Object { Copy-VMFile -Name <VM> -SourcePath $_.FullName -DestinationPath ("C:\Lab\" + (Resolve-Path $_.FullName -Relative).TrimStart('.\')) -FileSource Host -CreateFullPath }`.
 **Alpine:** VMConnect > *Clipboard* > *Type clipboard text* (RTR-01), atau `wget` dari GitHub (raw) saat internet
 sementara aktif (VM-APP-01).
 

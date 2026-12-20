@@ -20,7 +20,7 @@
 .NOTES
     Video       : tidak direkam; gladi resik WAJIB sebelum Scene 8.5 (Uji 4)
     Jalankan di : laptop (L0), PowerShell sebagai Administrator. Meminta password lab (VDC\Administrator).
-    Sebelumnya  : 07-replica\04-DRC-FailoverIP.ps1 (Failover TCP/IP 10.20.20.100 di HV-DRC-01)
+    Sebelumnya  : 07-replica\01-Setup-Replication.ps1 (Failover TCP/IP 10.20.20.100 di HV-DRC-01)
     Sesudahnya  : uji chaos (Test1-Test4)
     Pemulihan   : jika GAGAL, VM uji dibiarkan menyala: buka konsolnya di HV-DRC-01, login root,
                   cat /var/log/hv_set_ifconfig.log; lalu di HV-DRC-01: Stop-VMFailover -VMName VM-APP-01.

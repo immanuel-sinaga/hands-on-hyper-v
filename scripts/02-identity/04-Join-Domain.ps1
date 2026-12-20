@@ -15,10 +15,10 @@
     kredensial VDC\Administrator > restart.
 
 .NOTES
-    Video       : Scene 4.1 (HV-NODE-01 manual; host lain dengan skrip) dan 6.1 (SCVMM-01)
+    Video       : Scene 4.1 (HV-NODE-01 manual; host lain lewat 01-Setup-HyperVHost.ps1) dan 6.1 (SCVMM-01)
     Jalankan di : HV-NODE-01, HV-NODE-02, HV-DRC-01, SCVMM-01; PowerShell sebagai Administrator
-    Sebelumnya  : host Hyper-V: 02-New-SETSwitch.ps1 lalu restart; SCVMM-01: 00-Set-LabIP.ps1 -NewName SCVMM-01 lalu restart
-    Sesudahnya  : host Hyper-V: 06-scvmm\01-Hosts-Prepare-For-VMM.ps1 (login sebagai VDC\Administrator)
+    Sebelumnya  : host Hyper-V: dipanggil oleh 03-hyperv-hosts\01-Setup-HyperVHost.ps1; SCVMM-01: 00-Set-LabIP.ps1 -NewName SCVMM-01 lalu restart
+    Sesudahnya  : host Hyper-V: 01-Setup-HyperVHost.ps1 lagi (persiapan SCVMM); SCVMM-01: instalasi SCVMM
     Pemulihan   : keluar dari domain lewat sysdm.cpl > Change > Workgroup
 #>
 
@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'pemeriksaan'
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Lihat README langkah 13. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi.' -ForegroundColor Yellow
+    Write-Host '        Lihat README langkah 11 (host Hyper-V) atau baris SCVMM-01. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi.' -ForegroundColor Yellow
     break
 }
 $Problems = [System.Collections.Generic.List[string]]::new()
@@ -57,7 +57,7 @@ $pending = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\ComputerNam
 if ($pending -ne $name) {
     Add-Problem 'Nama komputer' "$name (nama baru $pending menunggu restart)" $pending 'restart dulu (Restart-Computer), lalu ulangi'
 } elseif (-not $Members.ContainsKey($name)) {
-    $fix = if ($name -like 'WIN-*') { 'beri nama dulu: host Hyper-V lewat 02-New-SETSwitch.ps1, SCVMM-01 lewat 00-Set-LabIP.ps1 -NewName SCVMM-01; restart, lalu ulangi' }
+    $fix = if ($name -like 'WIN-*') { 'beri nama dulu: host Hyper-V lewat 01-Setup-HyperVHost.ps1, SCVMM-01 lewat 00-Set-LabIP.ps1 -NewName SCVMM-01; restart, lalu ulangi' }
            elseif ($name -like 'DC-0*') { 'DC tidak bergabung lewat skrip ini: DC-02 lewat 03-DC02-Add-DomainController.ps1' }
            else { 'periksa ejaan: sysdm.cpl > Change > Computer name, restart, lalu ulangi' }
     Add-Problem 'Nama komputer' $name "salah satu dari: $(($Members.Keys | Sort-Object) -join ', ')" $fix
@@ -65,12 +65,12 @@ if ($pending -ne $name) {
     $ip = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Members[$name] -ErrorAction SilentlyContinue
     if (-not $ip) {
         $have = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notin '127.0.0.1' -and $_.IPAddress -notlike '169.254.*' }).IPAddress -join ', '
-        $fix = if ($name -like 'HV-*') { 'jalankan 02-New-SETSwitch.ps1 (memasang IP di vNIC SET), lalu ulangi' } else { "jalankan 00-Set-LabIP.ps1 -NewName $name, lalu ulangi" }
+        $fix = if ($name -like 'HV-*') { 'jalankan 01-Setup-HyperVHost.ps1 (memasang IP di vNIC SET), lalu ulangi' } else { "jalankan 00-Set-LabIP.ps1 -NewName $name, lalu ulangi" }
         Add-Problem "IP $name" $(if ($have) { $have } else { '(belum ada)' }) $Members[$name] $fix
     } else {
         $dns = @((Get-DnsClientServerAddress -InterfaceIndex $ip.InterfaceIndex -AddressFamily IPv4).ServerAddresses)
         if ($dns[0] -notin $LabDcs) {
-            Add-Problem "DNS di $($ip.InterfaceAlias)" ($dns -join ', ') "DC lab di urutan pertama ($($LabDcs -join ' atau '))" "jalankan lagi skrip yang memasang IP ($(if ($name -like 'HV-*') { '02-New-SETSwitch.ps1' } else { "00-Set-LabIP.ps1 -NewName $name" })), atau ncpa.cpl > IPv4 > DNS"
+            Add-Problem "DNS di $($ip.InterfaceAlias)" ($dns -join ', ') "DC lab di urutan pertama ($($LabDcs -join ' atau '))" "jalankan lagi skrip yang memasang IP ($(if ($name -like 'HV-*') { '01-Setup-HyperVHost.ps1' } else { "00-Set-LabIP.ps1 -NewName $name" })), atau ncpa.cpl > IPv4 > DNS"
         } else {
             try { Resolve-DnsName -Name 'vdc.lab' -Type SOA -DnsOnly -ErrorAction Stop | Out-Null }
             catch { Add-Problem 'Resolusi nama vdc.lab' 'gagal' "berhasil lewat DNS $($dns[0])" 'cek DC menyala dan RTR-01 meneruskan paket; uji: ping 10.10.10.10' }

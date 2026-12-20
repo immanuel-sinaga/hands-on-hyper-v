@@ -14,7 +14,7 @@
 
     Bagian 2 (HV-DRC-01):   -Step Failover
         Start-VMFailover + Start-VM pada replika VM-APP-01. VM boot di Site B dan hv_set_ifconfig menerapkan
-        IP failover 10.20.20.100 (dari 07-replica\04-DRC-FailoverIP.ps1).
+        IP failover 10.20.20.100 (dari 07-replica\01-Setup-Replication.ps1 (atau Failover TCP/IP manual)).
         Replikasi asinkron 30 detik: perubahan dalam 30 detik terakhir sebelum bencana bisa hilang (RPO).
 
     Bagian 3 (HV-DRC-01):   -Step Commit
@@ -99,14 +99,14 @@ switch ($Step) {
         if ($env:COMPUTERNAME -ne 'HV-DRC-01') {
             $problems += "[GAGAL] Mesin: ditemukan '$env:COMPUTERNAME', seharusnya 'HV-DRC-01'.`n        Perbaiki: jalankan -Step Failover di HV-DRC-01"
         } elseif (-not (Get-VM -Name $vm -ErrorAction SilentlyContinue)) {
-            $problems += "[GAGAL] Replika ${vm}: ditemukan 'tidak ada', seharusnya 'ada di HV-DRC-01'.`n        Perbaiki: jalankan 07-replica\03-Enable-AppReplication.ps1 dan tunggu salinan awal selesai"
+            $problems += "[GAGAL] Replika ${vm}: ditemukan 'tidak ada', seharusnya 'ada di HV-DRC-01'.`n        Perbaiki: jalankan 07-replica\01-Setup-Replication.ps1 (atau Enable Replication manual) dan tunggu salinan awal selesai"
         } else {
             $r = Get-VMReplication -VMName $vm
             if ("$($r.State)" -notin 'Replicating', 'FailedOverWaitingCompletion') {
                 $problems += "[GAGAL] Replikasi ${vm} di HV-DRC-01: ditemukan '$($r.State)', seharusnya 'Replicating'.`n        Perbaiki: salinan awal belum selesai atau replikasi bermasalah; lihat Get-VMReplication di node pemilik (Restore-AfterTests.ps1)"
             }
             if (-not (Get-VMNetworkAdapterFailoverConfiguration -VMName $vm | Where-Object IPv4Address)) {
-                Write-Warning 'Failover TCP/IP belum diisi: VM akan bangun dengan IP Site A. Jalankan 07-replica\04-DRC-FailoverIP.ps1 dulu jika ingin IP 10.20.20.100.'
+                Write-Warning 'Failover TCP/IP belum diisi: VM akan bangun dengan IP Site A. Jalankan 07-replica\01-Setup-Replication.ps1 (atau Failover TCP/IP manual) dulu jika ingin IP 10.20.20.100.'
             }
         }
         Stop-IfProblems

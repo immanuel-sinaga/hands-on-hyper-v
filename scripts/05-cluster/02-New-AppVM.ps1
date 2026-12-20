@@ -41,7 +41,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'pemeriksaan'
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Lihat README langkah 19. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
+    Write-Host '        Lihat README langkah 16. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
     Write-Host '        yang sudah ada dan sesuai akan dilewati.' -ForegroundColor Yellow
     break
 }
@@ -84,7 +84,7 @@ if (-not (Test-Path $CsvPath)) {
 }
 foreach ($n in $Nodes) {
     if (-not (Get-VMSwitch -ComputerName $n -Name 'SET-vSwitch' -ErrorAction SilentlyContinue)) {
-        Add-Problem "SET-vSwitch di $n" '(tidak ada)' 'ada' "jalankan 03-hyperv-hosts\02-New-SETSwitch.ps1 di $n"
+        Add-Problem "SET-vSwitch di $n" '(tidak ada)' 'ada' "jalankan 03-hyperv-hosts\01-Setup-HyperVHost.ps1 di $n"
     }
 }
 
