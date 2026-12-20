@@ -18,7 +18,20 @@
     LULUS jika IP yang dilaporkan berisi 10.20.20.100.
 
 .NOTES
-    Jalankan di: laptop (L0). Meminta password lab (VDC\Administrator).
+    Video       : tidak direkam; gladi resik WAJIB sebelum Scene 8.5 (Uji 4)
+    Jalankan di : laptop (L0), PowerShell sebagai Administrator. Meminta password lab (VDC\Administrator).
+    Sebelumnya  : 06-replica\04-DRC-FailoverIP.ps1 (Failover TCP/IP 10.20.20.100 di HV-DRC-01)
+    Sesudahnya  : uji chaos (Test1-Test4)
+    Pemulihan   : jika GAGAL, VM uji dibiarkan menyala: buka konsolnya di HV-DRC-01, login root,
+                  cat /var/log/hv_set_ifconfig.log; lalu di HV-DRC-01: Stop-VMFailover -VMName VM-APP-01.
+                  Siapkan pengalihan IP manual sebagai cadangan untuk rekaman.
+
+    Gladi resik lain sebelum merekam:
+      - RAM node 3 GB: cek RAM bebas di node dengan PerfMon counter
+        "Hyper-V Dynamic Memory Balancer\Available Memory", bukan Task Manager.
+      - Jangan klik di dalam jendela PowerShell saat skrip berjalan: jika QuickEdit Mode aktif, klik memulai
+        seleksi (judul jadi "Select ...") dan skrip berhenti sampai Esc ditekan. Matikan lewat klik kanan judul
+        jendela > Properties > Options > hapus centang QuickEdit Mode.
 #>
 param(
     [int]$TimeoutMin = 5,
@@ -35,7 +48,11 @@ Invoke-Command -VMName 'HV-DRC-01' -Credential $cred -ArgumentList $TimeoutMin, 
 
     $r = Get-VMReplication -VMName $vm
     "Replikasi: State=$($r.State) Health=$($r.Health)"
-    if ("$($r.Health)" -ne 'Normal') { throw 'Replikasi belum Normal. Perbaiki dulu sebelum Test Failover.' }
+    if ("$($r.Health)" -ne 'Normal') {
+        throw ("Replikasi belum Normal (State=$($r.State), Health=$($r.Health)). Perbaiki: di node pemilik VM-APP-01 " +
+               "(Get-ClusterGroup VM-APP-01): Resume-VMReplication -VMName VM-APP-01 jika State Error/Suspended, " +
+               "atau Resume-VMReplication -VMName VM-APP-01 -Resynchronize jika WaitingForStartResynchronize; tunggu Normal, lalu ulangi.")
+    }
 
     Get-VMNetworkAdapter -VMName $vm | Set-VMNetworkAdapter -TestReplicaSwitchName 'SET-vSwitch'
     Get-VMNetworkAdapterFailoverConfiguration -VMName $vm | Format-List IPv4Address, IPv4SubnetMask, IPv4DefaultGateway, IPv4PreferredDNSServer
