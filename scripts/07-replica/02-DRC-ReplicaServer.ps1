@@ -10,7 +10,9 @@
 
     Di video (Scene 7.2) pengaturan ini dibuat manual: Hyper-V Manager (HV-DRC-01) > Hyper-V Settings >
     Replication Configuration: Enable as a Replica server; Use Kerberos (HTTP), port 80; Allow replication
-    from any authenticated server, storage R:\Replica. Menjalankan skrip ini setelah langkah manual aman.
+    from any authenticated server, storage R:\Replica; lalu firewall dengan satu perintah:
+        Enable-NetFirewallRule -DisplayName 'Hyper-V Replica HTTP Listener (TCP-In)'
+    Menjalankan skrip ini setelah langkah manual aman.
     Jalur manual butuh disk R: lebih dulu: Disk Management > disk 40 GB > Online, Initialize (GPT),
     New Simple Volume, huruf R, label "Replica", lalu buat folder R:\Replica.
 
@@ -23,7 +25,7 @@
     Semua masalah ditampilkan sekaligus.
 
 .NOTES
-    Video       : Scene 7.2 (Hyper-V Replica), manual di Hyper-V Settings
+    Video       : Scene 7.2 (Hyper-V Replica), manual di Hyper-V Settings + perintah firewall
     Jalankan di : HV-DRC-01 sebagai VDC\Administrator
     Sebelumnya  : 01-Cluster-ReplicaBroker.ps1 di HV-NODE-01
     Sesudahnya  : 03-Enable-AppReplication.ps1 di HV-NODE-01

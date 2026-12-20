@@ -11,6 +11,13 @@
     Skrip ini mengganti nama adapter Windows sesuai nama itu, supaya SET memakai pasangan yang benar dan
     Uji 1 (memutus Uplink-1 di laptop) benar-benar memutus adapter yang dimaksud.
 
+    Di video (Scene 4.1) HV-NODE-01 dikerjakan manual, dengan perintah yang sama:
+        Get-NetAdapterAdvancedProperty -RegistryKeyword HyperVNetworkAdapterName | Format-Table Name, DisplayValue
+        Rename-NetAdapter -Name 'Ethernet' -NewName 'Uplink-1'      # pasangkan setiap Name dengan DisplayValue-nya
+        Install-WindowsFeature Hyper-V -IncludeManagementTools -Restart
+    (Cara lama tanpa device naming: cocokkan MAC address di Hyper-V Manager laptop dengan Get-NetAdapter.)
+    Menjalankan skrip ini setelah langkah manual aman: yang sudah sesuai dilewati.
+
     Pemeriksaan dulu, tanpa mengubah apa pun:
       - Windows Server (Install-WindowsFeature tersedia).
       - Nested virtualization terlihat dari dalam VM (jika role Hyper-V belum terpasang).
@@ -19,7 +26,7 @@
     Sudah bernama dan role sudah terpasang -> tidak ada yang dikerjakan. Semua masalah ditampilkan sekaligus.
 
 .NOTES
-    Video       : Scene 4.1 (Host & SET), dengan skrip di ketiga host (time-lapse)
+    Video       : Scene 4.1 (Host & SET): manual di HV-NODE-01; skrip di HV-NODE-02 dan HV-DRC-01 (time-lapse)
     Jalankan di : HV-NODE-01, HV-NODE-02, HV-DRC-01; PowerShell sebagai Administrator (konsol VMConnect)
     Sebelumnya  : OOBE selesai di VM ini (password Administrator)
     Sesudahnya  : restart otomatis, lalu 02-New-SETSwitch.ps1 -NewName <nama host>

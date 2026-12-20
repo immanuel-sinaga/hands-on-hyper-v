@@ -31,7 +31,8 @@
     .\02-New-SETSwitch.ps1 -NewName HV-DRC-01
 
 .NOTES
-    Video       : Scene 4.1 (Host & SET): perintah SET diketik manual di HV-NODE-01; skrip di dua host lainnya
+    Video       : Scene 4.1 (Host & SET): di HV-NODE-01 perintah SET diketik manual lalu Get-VMSwitchTeam,
+                  dan skrip ini menyusul untuk IP, nama, dan Dynamic; di dua host lainnya skrip saja
     Jalankan di : HV-NODE-01, HV-NODE-02, HV-DRC-01; PowerShell sebagai Administrator (konsol VMConnect)
     Sebelumnya  : 01-HyperVHost-Install-Role.ps1 (restart otomatis)
     Sesudahnya  : restart (nama baru), lalu 02-identity\04-Join-Domain.ps1

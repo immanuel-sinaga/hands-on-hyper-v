@@ -15,17 +15,23 @@
     penyimpanan di CSV (C:\ClusterStorage\Volume1\Replica) agar terlihat semua node, aturan firewall
     "Hyper-V Replica HTTP Listener (TCP-In)" di kedua node.
 
-    Di video (Scene 7.2) Broker dibuat manual: Failover Cluster Manager > Roles > Configure Role >
-    Hyper-V Replica Broker, nama CLU-SITEA-RB, IP 10.10.10.31. Pengaturan arah balik ditunjukkan sebagai
-    perintah (baris yang sama dengan bagian "arah balik" di bawah). Menjalankan skrip ini setelah langkah
-    manual aman: yang sudah ada dan sesuai dilewati.
+    Di video (Scene 7.2) semuanya manual:
+      - Failover Cluster Manager > Roles > Configure Role > Hyper-V Replica Broker, nama CLU-SITEA-RB,
+        IP 10.10.10.31.
+      - Klik kanan CLU-SITEA-RB > Replication Settings: Enable this cluster as a Replica server; Kerberos
+        (HTTP), port 80; Allow replication from any authenticated server; C:\ClusterStorage\Volume1\Replica.
+      - Firewall di kedua node, satu perintah dari HV-NODE-01:
+          Invoke-Command -ComputerName HV-NODE-01, HV-NODE-02 {
+              Enable-NetFirewallRule -DisplayName 'Hyper-V Replica HTTP Listener (TCP-In)' }
+        (nama tampilan berbahasa Inggris; skrip ini mencari aturan lewat nama internalnya.)
+    Menjalankan skrip ini setelah langkah manual aman: yang sudah ada dan sesuai dilewati.
 
     Pemeriksaan dulu, tanpa mengubah apa pun: node cluster CLU-SITEA, akun domain, CSV ada, kedua node
     terjangkau; Broker yang sudah ada harus bernama CLU-SITEA-RB dengan IP 10.10.10.31; pengaturan Replica
     Server yang sudah aktif di node harus sesuai. Semua masalah ditampilkan sekaligus.
 
 .NOTES
-    Video       : Scene 7.2 (Hyper-V Replica): Broker manual di FCM; arah balik sebagai perintah
+    Video       : Scene 7.2 (Hyper-V Replica): manual (Broker, Replication Settings, perintah firewall)
     Jalankan di : HV-NODE-01 (atau HV-NODE-02) sebagai VDC\Administrator
     Sebelumnya  : 05-cluster\02-New-AppVM.ps1 dan vm-app-01-setup.sh (VM-APP-01 berjalan)
     Sesudahnya  : 02-DRC-ReplicaServer.ps1 di HV-DRC-01
