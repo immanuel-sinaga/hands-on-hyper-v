@@ -19,7 +19,7 @@
 .NOTES
     Video       : Scene 8.2 (Uji 1), GUI di Hyper-V Manager laptop
     Jalankan di : laptop (L0), PowerShell sebagai Administrator
-    Sebelumnya  : semua tahap lab selesai; Test0-TestFailover.ps1 LULUS
+    Sebelumnya  : semua tahap lab selesai; 07-replica\05-Test-FailoverIP.ps1 LULUS
     Sesudahnya  : Test2-Live-Migration.ps1 (di HV-NODE-01/02)
     Pemulihan   : Connect-VMNetworkAdapter -VMName HV-NODE-01 -Name Uplink-1 -SwitchName vSW-SiteA
 #>

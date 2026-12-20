@@ -1,0 +1,73 @@
+#!/bin/sh
+# hv_set_ifconfig untuk Alpine (VM-APP-01).
+#
+# Dipanggil oleh hv_kvp_daemon saat Hyper-V mengirim pengaturan IP (mis. IP failover
+# 10.20.20.100 saat Unplanned Failover di HV-DRC-01). Argumen pertama: path file ifcfg
+# yang ditulis daemon (berisi DEVICE=, IPADDR=, NETMASK= atau PREFIX=, GATEWAY=, DNS1=).
+# Alpine tidak punya skrip bawaan untuk ini, jadi kita menulis /etc/network/interfaces sendiri.
+#
+# Pasang dengan vm-app-01-setup.sh. WAJIB diuji sebelum merekam: 07-replica/05-Test-FailoverIP.ps1
+# (Test Failover di HV-DRC-01) harus melaporkan IP 10.20.20.100. Jika gagal, lihat /var/log/hv_set_ifconfig.log.
+#
+# Video     : Scene 7.3 (IP failover), ditunjukkan sekilas
+# Salinan   : 99-aux/hv_set_ifconfig (untuk Build-Lab.ps1). Samakan jika salah satu berubah.
+
+LOG=/var/log/hv_set_ifconfig.log
+CFG="${1:-}"
+
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+if [ -z "$CFG" ] || [ ! -f "$CFG" ]; then
+    log "file konfigurasi tidak ada: '$CFG'"
+    exit 1
+fi
+log "dipanggil dengan $CFG"
+cat "$CFG" >> "$LOG"
+
+get() { sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "$CFG" | head -n 1; }
+
+DEV="$(get DEVICE)";   DEV="${DEV:-eth0}"
+IP="$(get IPADDR)";    [ -n "$IP" ] || IP="$(get IPADDR0)"
+MASK="$(get NETMASK)"; [ -n "$MASK" ] || MASK="$(get NETMASK0)"
+PREFIX="$(get PREFIX)"; [ -n "$PREFIX" ] || PREFIX="$(get PREFIX0)"
+GW="$(get GATEWAY)";   [ -n "$GW" ] || GW="$(get GATEWAY0)"
+DNS="$(get DNS1)"
+BOOTPROTO="$(get BOOTPROTO)"
+
+# PREFIX -> NETMASK jika hanya PREFIX yang diberikan
+if [ -z "$MASK" ] && [ -n "$PREFIX" ]; then
+    bits="$PREFIX"; MASK=""
+    for _ in 1 2 3 4; do
+        if [ "$bits" -ge 8 ]; then oct=255; bits=$((bits - 8))
+        else oct=$((256 - (1 << (8 - bits)))); [ "$bits" -eq 0 ] && oct=0; bits=0; fi
+        MASK="${MASK:+$MASK.}$oct"
+    done
+fi
+
+if [ "$BOOTPROTO" = "dhcp" ] || [ -z "$IP" ]; then
+    log "BOOTPROTO=$BOOTPROTO / IP kosong -> pakai DHCP di $DEV"
+    IFACE_BLOCK="auto $DEV
+iface $DEV inet dhcp"
+else
+    IFACE_BLOCK="auto $DEV
+iface $DEV inet static
+    address $IP
+    netmask ${MASK:-255.255.255.0}${GW:+
+    gateway $GW}"
+fi
+
+cat > /etc/network/interfaces <<EOF
+auto lo
+iface lo inet loopback
+
+$IFACE_BLOCK
+EOF
+
+[ -n "$DNS" ] && echo "nameserver $DNS" > /etc/resolv.conf
+
+rc-service networking restart >> "$LOG" 2>&1
+log "selesai: $DEV $IP/$MASK gw $GW dns $DNS"
+
+# Perbarui halaman web agar penonton melihat IP baru.
+[ -x /usr/local/bin/webapp-page ] && /usr/local/bin/webapp-page
+exit 0
