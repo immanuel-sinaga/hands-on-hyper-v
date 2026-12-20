@@ -6,7 +6,7 @@
 
 .NOTES
     Jalankan di: HV-NODE-01, HV-NODE-02, HV-DRC-01 (sebelum join domain).
-    Syarat dari laptop (02-New-LabVMs.ps1): nested virtualization, MAC spoofing,
+    Syarat dari laptop (00-host/00-Setup-Lab.ps1): nested virtualization, MAC spoofing,
     dan DeviceNaming On pada kedua NIC.
 #>
 

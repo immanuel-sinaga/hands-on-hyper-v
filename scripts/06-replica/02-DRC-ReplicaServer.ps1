@@ -15,7 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Disk replika 40 GB dari 02-New-LabVMs.ps1
+# Disk replika 40 GB dari 00-host/00-Setup-Lab.ps1
 $raw = Get-Disk | Where-Object PartitionStyle -eq 'RAW' | Select-Object -First 1
 if ($raw) {
     $raw | Initialize-Disk -PartitionStyle GPT -PassThru |

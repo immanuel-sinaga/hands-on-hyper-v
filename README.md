@@ -54,10 +54,10 @@ Kolom **Di mana** menunjukkan mesin tempat script dijalankan (PowerShell sebagai
 ### 1. Laptop & Golden Image
 | # | Script | Di mana |
 |---|---|---|
-| 1 | Buat VM referensi Gen 2 dengan disk **40 GB**, instal Windows Server 2025, lalu `sysprep /generalize /oobe /shutdown` | VM referensi |
-| 2 | `scripts/00-host/00-Prepare-GoldenImage.ps1 -GoldenVhdPath <vhdx>` | Laptop |
-| 3 | `scripts/00-host/01-New-LabSwitches.ps1` | Laptop |
-| 4 | `scripts/00-host/02-New-LabVMs.ps1 -GoldenVhdPath <vhdx> -AlpineIsoPath <iso>` (VM di `C:\HyperV-Lab`, ubah dengan `-LabPath`; laptop 64 GB: tambah `-SCVMMMaxRam 16GB`) | Laptop |
+| 1 | Kumpulkan ISO Windows Server 2025 dan Alpine `virt` x86_64 dalam satu folder media (mis. `C:\ISO`) | Laptop |
+| 2 | `cd C:\ISO` (folder media) | Laptop |
+| 3 | `& <repo>\scripts\00-host\00-Setup-Lab.ps1`: Golden Image 40 GB langsung dari ISO (tanpa sysprep), switch `vSW-SiteA`/`vSW-SiteB`, dan 7 VM. VM di `C:\HyperV-Lab` (ubah dengan `-LabPath`); laptop 64 GB: tambah `-SCVMMMaxRam 16GB` | Laptop |
+| 4 | Saat menyalakan tiap VM Windows pertama kali, selesaikan OOBE (password Administrator) | Tiap VM Windows |
 
 ### 2. Router & Active Directory
 | # | Script | Di mana |

@@ -4,7 +4,7 @@
     Menjadikan DC-01 iSCSI Target: LUN-Quorum (1 GB) dan LUN-CSV-01 (40 GB), keduanya dynamic.
 
 .DESCRIPTION
-    - Disk data 60 GB (dibuat oleh 02-New-LabVMs.ps1) diinisialisasi sebagai E:.
+    - Disk data 60 GB (dibuat oleh 00-host/00-Setup-Lab.ps1) diinisialisasi sebagai E:.
     - Target "CLU-SITEA" hanya mengizinkan HV-NODE-01 (10.10.10.21) dan HV-NODE-02 (10.10.10.22).
 
 .NOTES
