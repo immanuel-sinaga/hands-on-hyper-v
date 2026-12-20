@@ -10,7 +10,7 @@
     menyadari link mati sebelum memindahkan trafik.
 
     Di video (Scene 8.2) dilakukan lewat GUI: Hyper-V Manager laptop > HV-NODE-01 > Settings > Uplink-1 >
-    Virtual switch = Not connected; 20 detik kemudian kembalikan ke vSW-SiteA. Perintahnya (slide 14) sama
+    Virtual switch = Not connected; 20 detik kemudian kembalikan ke vSW-SiteA. Perintahnya (slide 23) sama
     dengan isi skrip ini.
 
     Pemeriksaan dulu: VM berjalan dan Uplink-1 saat ini terhubung (jika sudah terputus dari uji sebelumnya,

@@ -19,7 +19,7 @@
     Cek dulu di node:  Get-ClusterGroup VM-APP-01 | Select-Object OwnerNode
 
     Di video (Scene 8.4) dilakukan lewat GUI: Hyper-V Manager laptop > node pemilik > Turn Off.
-    Perintahnya (slide 15) sama dengan isi skrip ini.
+    Perintahnya (slide 24) sama dengan isi skrip ini.
 
     Pemeriksaan dulu: kedua node berjalan (jika node lain mati, mematikan pemilik = seluruh cluster padam).
 

@@ -10,7 +10,7 @@
     koneksi TCP bertahan. Disk tidak disalin: sudah ada di CSV.
 
     Di video (Scene 8.3) dilakukan lewat GUI: Failover Cluster Manager > Roles > VM-APP-01 > Move >
-    Live Migration > Select Node > node lain. Perintahnya (slide 15) sama dengan isi skrip ini.
+    Live Migration > Select Node > node lain. Perintahnya (slide 24) sama dengan isi skrip ini.
 
     Urutan penting: setelah uji ini VM-APP-01 berjalan di node lain (biasanya HV-NODE-02). Node INILAH yang
     dimatikan di Uji 3.
