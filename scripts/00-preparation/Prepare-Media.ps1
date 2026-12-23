@@ -84,7 +84,13 @@ function Mount-Iso([string]$iso) {
     $img = Get-DiskImage -ImagePath $iso
     $mountedHere = -not $img.Attached
     if ($mountedHere) { $img = Mount-DiskImage -ImagePath $iso -PassThru }
-    [pscustomobject]@{ Letter = ($img | Get-Volume).DriveLetter; MountedHere = $mountedHere }
+    $letter = $null
+    for ($i = 0; $i -lt 10 -and -not $letter; $i++) {   # huruf drive kadang muncul sesaat setelah mount
+        $letter = (Get-DiskImage -ImagePath $iso | Get-Volume -ErrorAction SilentlyContinue).DriveLetter
+        if (-not $letter) { Start-Sleep 1 }
+    }
+    if (-not $letter) { throw "ISO $(Split-Path $iso -Leaf) ter-mount tetapi tidak mendapat huruf drive." }
+    [pscustomobject]@{ Letter = $letter; MountedHere = $mountedHere }
 }
 
 function Test-WindowsIso([string]$iso) {
