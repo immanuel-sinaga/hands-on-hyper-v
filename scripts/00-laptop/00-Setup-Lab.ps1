@@ -55,13 +55,12 @@
 .NOTES
     Video       : Scene 2.1 (Laptop & VM)
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media
-    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (README langkah 1-2)
+    Sebelumnya  : scripts/preparation/Prepare-Media.ps1 dari folder media yang sama (unduhan diperiksa dan disiapkan)
     Sesudahnya  : nyalakan RTR-01, instal Alpine (setup-alpine), lalu scripts/01-router/rtr-01-setup.sh.
                   VM Windows: saat pertama kali menyala, OOBE meminta password Administrator.
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; yang sudah ada dan sesuai dilewati.
                   VM yang baru dibuat sebagian: hapus VM itu di Hyper-V Manager, lalu jalankan lagi.
     Jangan pindahkan ISO Alpine selama lab dipakai: RTR-01 memakainya dari lokasi aslinya.
-    Salinan     : 99-aux/Setup-LabHost.ps1 (dipakai Build-Lab.ps1). Samakan jika salah satu berubah.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path,   # folder media; default: folder saat ini (cd)
