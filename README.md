@@ -7,6 +7,7 @@
 
 - Yang dibutuhkan: spesifikasi laptop dan 6 unduhan beserta link (sama dengan deck slide 2).
 - Persiapan: `scripts/00-preparation/Prepare-Media.ps1` dijalankan dari folder media, sebelum script lain.
+- Sebelum menjalankan script: `Set-ExecutionPolicy -Scope Process Bypass -Force` (default Windows 10/11 = Restricted; repo dari ZIP juga ditandai dari internet).
 - Aturan folder: media, repo, lab (`-LabPath`). Tiap VM Windows: [P1] (lihat Glosarium placeholder di Videomaking guide).
 - Urutan langkah dan nomor video. Header dan pesan sekitar 20 script menulis "lihat README" atau
   "README langkah N": samakan penomorannya.

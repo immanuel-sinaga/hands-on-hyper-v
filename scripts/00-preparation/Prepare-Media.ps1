@@ -35,6 +35,7 @@
 
 .EXAMPLE
     # PowerShell sebagai Administrator
+    Set-ExecutionPolicy -Scope Process Bypass -Force  # izinkan script di jendela ini saja (default Windows 10/11: Restricted)
     cd C:\ISO                                          # folder media
     & 'C:\hands-on-hyper-v\scripts\00-preparation\Prepare-Media.ps1'
 
@@ -44,7 +45,7 @@
     Sebelumnya  : unduh 6 file di atas ke satu folder (link: README)
     Sesudahnya  : scripts/01-base-infrastructure/Build-BaseInfra.ps1 dari folder media yang sama
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
-    Jangan pindahkan folder media selama lab dipakai: RTR-01 memakai ISO Alpine dari lokasi aslinya.
+    Jangan pindahkan folder media sampai lab selesai dibangun: langkah-langkah berikutnya memakai isinya.
     Persiapan, bukan eksekusi: folder sendiri (scripts/00-preparation), terpisah dari skrip pembangun lab.
 #>
 param(
@@ -319,4 +320,4 @@ Write-Host '  ADK + WinPE         : ADK-offline\, WinPE-offline\'
 Write-Host "  Alpine              : $(Split-Path $AlpineIso -Leaf)"
 Write-Host ''
 Write-Host 'Selanjutnya: scripts\01-base-infrastructure\Build-BaseInfra.ps1 dari folder ini.' -ForegroundColor Yellow
-Write-Host "Jangan pindahkan folder ini selama lab dipakai (RTR-01 memakai $(Split-Path $AlpineIso -Leaf) dari sini)." -ForegroundColor Yellow
+Write-Host 'Jangan pindahkan folder ini sampai lab selesai dibangun: langkah-langkah berikutnya memakai isinya.' -ForegroundColor Yellow
