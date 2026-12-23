@@ -259,7 +259,7 @@ if (4 -in $Tests) {
     if ($Commit) {
         Invoke-VM 'HV-DRC-01' { Complete-VMFailover -VMName 'VM-APP-01' -Confirm:$false }
         Write-Host '  Failover DIKUNCI. VM-APP-01 kini berjalan di HV-DRC-01; Site A tetap padam.' -ForegroundColor Yellow
-        Write-Host '  Pemulihan: old-scripts/08-chaos-tests/Restore-AfterTests.ps1 (dari laptop).' -ForegroundColor Yellow
+        Write-Host '  Cara kembali ke Site A: DESCRIPTION di scripts/06-chaos-tests/Restore-AfterTests.ps1.' -ForegroundColor Yellow
     } else {
         Write-Title 'Pemulihan setelah gladi Uji 4'
         Write-Step 'batalkan failover (Stop-VMFailover)...'

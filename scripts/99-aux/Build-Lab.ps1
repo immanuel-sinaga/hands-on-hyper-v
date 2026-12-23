@@ -1205,5 +1205,5 @@ $webOk = try { (Invoke-WebRequest 'http://10.10.10.100' -UseBasicParsing -Timeou
             Write-Host ("  {0}: {1}" -f $(if ($ok) { 'LULUS' } else { 'GAGAL' }), $c[1]) -ForegroundColor $(if ($ok) { 'Green' } else { 'Red' })
         }
     }
-    Write-Host "`nLab selesai. Uji chaos: old-scripts/08-chaos-tests (manual), atau Run-ChaosTests.ps1 di folder ini (gladi otomatis)." -ForegroundColor Green
+    Write-Host "`nLab selesai. Uji chaos: manual seperti di video, atau Run-ChaosTests.ps1 di folder ini (gladi otomatis)." -ForegroundColor Green
 }
