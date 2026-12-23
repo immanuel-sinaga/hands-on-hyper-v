@@ -46,7 +46,6 @@
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
     Jangan pindahkan folder media selama lab dipakai: RTR-01 memakai ISO Alpine dari lokasi aslinya.
     Persiapan, bukan eksekusi: skrip ini sengaja di luar folder scripts (yang disalin ke VM lab).
-    Logika layout ADK dan ekstrak SCVMM sama dengan scripts/99-aux/Build-Lab.ps1. Samakan jika salah satu berubah.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path   # folder media; default: folder saat ini (cd)
