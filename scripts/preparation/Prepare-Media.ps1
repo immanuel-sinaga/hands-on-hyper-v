@@ -36,7 +36,7 @@
 .EXAMPLE
     # PowerShell sebagai Administrator
     cd C:\ISO                                          # folder media
-    & 'C:\hands-on-hyper-v\preparation\Prepare-Media.ps1'
+    & 'C:\hands-on-hyper-v\scripts\preparation\Prepare-Media.ps1'
 
 .NOTES
     Video       : Persiapan (deck slide 2)
@@ -45,7 +45,7 @@
     Sesudahnya  : scripts/00-laptop/00-Setup-Lab.ps1 dari folder media yang sama
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
     Jangan pindahkan folder media selama lab dipakai: RTR-01 memakai ISO Alpine dari lokasi aslinya.
-    Persiapan, bukan eksekusi: skrip ini sengaja di luar folder scripts (yang disalin ke VM lab).
+    Persiapan, bukan eksekusi: folder sendiri (scripts/preparation), terpisah dari skrip pembangun lab.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path   # folder media; default: folder saat ini (cd)
