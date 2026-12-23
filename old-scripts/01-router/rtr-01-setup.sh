@@ -28,8 +28,8 @@
 #
 # Video       : Scene 2.2 (Router RTR-01)
 # Jalankan di : RTR-01 sebagai root, setelah setup-alpine menginstal Alpine ke disk (mode "sys") dan reboot
-# Sebelumnya  : scripts/00-laptop/00-Setup-Lab.ps1 (laptop)
-# Sesudahnya  : DC-01: scripts/02-identity/00-Set-LabIP.ps1 (atau manual seperti di video)
+# Sebelumnya  : old-scripts/00-laptop/00-Setup-Lab.ps1 (laptop)
+# Sesudahnya  : DC-01: old-scripts/02-identity/00-Set-LabIP.ps1 (atau manual seperti di video)
 # Pemulihan   : salinan lama ada di /etc/network/interfaces.sebelum-rtr-01-setup (jika file ditulis ulang)
 # Salinan     : 99-aux/rtr-01-install.sh memuat konfigurasi router yang sama (instal tanpa tanya-jawab).
 #               Jika alamat/pengaturan di sini berubah, samakan di sana.

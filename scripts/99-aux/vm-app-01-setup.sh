@@ -30,7 +30,7 @@
 # Sesudahnya  : di RTR-01: sh rtr-01-temp-internet.sh off; lepas ISO dari VM-APP-01;
 #               uji dari DC-01: http://10.10.10.100
 # Pemulihan   : salinan lama ada di /etc/network/interfaces.sebelum-vm-app-01-setup (jika file ditulis ulang)
-# Salinan     : SALINAN dari scripts/05-cluster/vm-app-01-setup.sh untuk Build-Lab.ps1. Samakan jika salah satu berubah.
+# Salinan     : SALINAN dari old-scripts/05-cluster/vm-app-01-setup.sh untuk Build-Lab.ps1. Samakan jika salah satu berubah.
 # ============================================================================================
 set -u
 

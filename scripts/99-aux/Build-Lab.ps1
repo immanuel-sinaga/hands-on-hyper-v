@@ -51,7 +51,7 @@
     Yang sudah ada dan lengkap dipakai lagi, tidak diunduh/diekstrak ulang.
 
     ALAT UJI, BUKAN JALUR TUTORIAL. Video dan README membangun lab tahap demi tahap dengan skrip di
-    scripts/00-laptop ... 08-chaos-tests. Folder ini berdiri sendiri: tidak memanggil skrip tutorial; logika yang
+    old-scripts/00-laptop ... 08-chaos-tests. Folder ini berdiri sendiri: tidak memanggil skrip tutorial; logika yang
     sama disalin (Setup-LabHost.ps1, SQL-MaxMemory.ps1, vm-app-01-setup.sh, hv_set_ifconfig, rtr-01-install.sh)
     dan setiap salinan menyebut kembarannya. Jika salah satu berubah, samakan yang lain secara manual.
     Bedanya dengan jalur tutorial:
@@ -1205,5 +1205,5 @@ $webOk = try { (Invoke-WebRequest 'http://10.10.10.100' -UseBasicParsing -Timeou
             Write-Host ("  {0}: {1}" -f $(if ($ok) { 'LULUS' } else { 'GAGAL' }), $c[1]) -ForegroundColor $(if ($ok) { 'Green' } else { 'Red' })
         }
     }
-    Write-Host "`nLab selesai. Uji chaos: scripts/08-chaos-tests (manual), atau Run-ChaosTests.ps1 di folder ini (gladi otomatis)." -ForegroundColor Green
+    Write-Host "`nLab selesai. Uji chaos: old-scripts/08-chaos-tests (manual), atau Run-ChaosTests.ps1 di folder ini (gladi otomatis)." -ForegroundColor Green
 }

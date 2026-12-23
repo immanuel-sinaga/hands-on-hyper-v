@@ -13,3 +13,4 @@
   "README langkah N": samakan penomorannya.
 - Tip QuickEdit Mode, dan catatan "hanya untuk lab".
 - `scripts/99-aux`: alat uji, bukan jalur tutorial.
+- `old-scripts/`: script dari struktur lama, hanya arsip, tidak dipakai di video.

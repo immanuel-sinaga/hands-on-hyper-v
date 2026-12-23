@@ -1,6 +1,6 @@
 #!/bin/sh
 # Uji cepat: instal Alpine ke disk RTR-01 tanpa tanya-jawab, sebagai router antar situs
-# (salinan konfigurasi scripts/01-router/rtr-01-setup.sh; samakan jika salah satu berubah). Dipanggil dari konsol RTR-01
+# (salinan konfigurasi old-scripts/01-router/rtr-01-setup.sh; samakan jika salah satu berubah). Dipanggil dari konsol RTR-01
 # (live ISO) oleh Build-Lab.ps1 fase 2, SETELAH NIC Site A diberi 10.10.10.1/24.
 # Butuh internet lewat NAT sementara di laptop (10.10.10.254).
 #

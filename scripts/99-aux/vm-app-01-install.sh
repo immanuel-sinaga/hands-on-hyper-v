@@ -1,6 +1,6 @@
 #!/bin/sh
 # Uji cepat: instal Alpine ke disk VM-APP-01 tanpa tanya-jawab, lalu siapkan first-boot
-# yang menjalankan vm-app-01-setup.sh (salinan dari scripts/05-cluster, ada di folder ini). Dipanggil dari konsol VM-APP-01
+# yang menjalankan vm-app-01-setup.sh (salinan dari old-scripts/05-cluster, ada di folder ini). Dipanggil dari konsol VM-APP-01
 # (live ISO) oleh Build-Lab.ps1 fase 8. Butuh internet lewat RTR-01 -> NAT laptop.
 set -eu
 BASE="${BASE:-http://10.10.10.254:8080}"
