@@ -20,7 +20,7 @@
       - ADK-offline\    : layout offline ADK  (adksetup.exe /layout, butuh internet)
       - WinPE-offline\  : layout offline WinPE (adkwinpesetup.exe /layout, butuh internet)
       - <nama zip>\     : isi SCVMM*.zip (setup.exe + amd64\Setup\VMServer.ini)
-    Kenapa: VM lab tidak punya internet. adksetup.exe dan adkwinpesetup.exe hanya pengunduh; installer
+    Kenapa: lab berjalan offline. adksetup.exe dan adkwinpesetup.exe hanya pengunduh; installer
     lengkapnya diunduh di laptop dengan /layout, lalu dibawa ke SCVMM-01.
 
     Urutan kerja:
