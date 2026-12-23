@@ -8,6 +8,7 @@
 - Yang dibutuhkan: spesifikasi laptop, Hyper-V aktif, dan 6 unduhan beserta link (sama dengan deck slide 2).
 - Persiapan: `scripts/00-preparation/Prepare-Media.ps1` dijalankan dari folder media, sebelum script lain.
 - Infrastruktur dasar: `scripts/01-base-infrastructure/Build-BaseInfra.ps1` dari folder media yang sama. Laptop 64 GB: `-SCVMMMaxRam 16GB`.
+- Active Directory: forest, site, dan DC-02 dikerjakan manual (seperti di video), lalu `scripts/02-active-directory/Join-Domain.ps1` memeriksanya dan menggabungkan 4 server lain.
 - Sebelum menjalankan script: `Set-ExecutionPolicy -Scope Process Bypass -Force` (default Windows 11 = Restricted; repo dari ZIP juga ditandai dari internet).
 - Aturan folder: media, repo, lab (`-LabPath`). Semua script dijalankan dari laptop; tidak ada yang disalin ke VM Windows.
 - Urutan langkah dan nomor video. Header dan pesan sekitar 20 script menulis "lihat README" atau

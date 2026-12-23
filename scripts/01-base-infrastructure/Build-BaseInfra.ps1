@@ -49,7 +49,7 @@
 .NOTES
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media; internet aktif
     Sebelumnya  : scripts/00-preparation/Prepare-Media.ps1
-    Sesudahnya  : Active Directory (forest vdc.lab di DC-01)
+    Sesudahnya  : Active Directory: manual di DC-01 dan DC-02, lalu scripts/02-active-directory/Join-Domain.ps1
     Pemulihan   : script berhenti di tengah? Perbaiki penyebabnya, lalu jalankan lagi.
     NAT 'LabTempNat' dibiarkan aktif: VM-APP-01 nanti mengunduh paket lewat jalur yang sama.
     Hanya untuk lab. Pakai password khusus lab, bukan password asli.
