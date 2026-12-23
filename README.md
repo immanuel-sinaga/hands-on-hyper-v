@@ -7,9 +7,8 @@
 
 - Yang dibutuhkan: spesifikasi laptop dan 6 unduhan beserta link (sama dengan deck slide 2).
 - Persiapan: `scripts/00-preparation/Prepare-Media.ps1` dijalankan dari folder media, sebelum script lain.
-- Aturan folder: media, repo, lab (`-LabPath`), dan folder `scripts` di tiap VM Windows.
+- Aturan folder: media, repo, lab (`-LabPath`). Tiap VM Windows: [P1] (lihat Glosarium placeholder di Videomaking guide).
 - Urutan langkah dan nomor video. Header dan pesan sekitar 20 script menulis "lihat README" atau
   "README langkah N": samakan penomorannya.
-- Memindahkan file ke VM lab (Copy-VMFile, salin seluruh folder `scripts`).
 - Tip QuickEdit Mode, dan catatan "hanya untuk lab".
 - `scripts/99-aux`: alat uji, bukan jalur tutorial.
