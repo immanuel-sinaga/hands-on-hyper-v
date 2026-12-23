@@ -34,7 +34,7 @@
 .NOTES
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder mana saja
     Sebelumnya  : scripts/01-base-infrastructure/Build-BaseInfra.ps1, lalu langkah manual di atas
-    Sesudahnya  : shared storage (iSCSI)
+    Sesudahnya  : iSCSI Target manual di DC-01, lalu scripts/03-failover-cluster/Prepare-ClusterNodes.ps1
     Password    : password lab yang sama dengan Build-BaseInfra.ps1. Saat forest dibuat, password
                   Administrator DC-01 menjadi password VDC\Administrator.
     Pemulihan   : script berhenti di tengah? Perbaiki penyebabnya, lalu jalankan lagi.
@@ -313,4 +313,4 @@ foreach ($m in $Members) {
 if ($failed) { $script:Step = 'uji keanggotaan domain'; throw ($failed -join '; ') }
 
 Write-Host "`nActive Directory siap: DC-01 + DC-02, dan 4 server anggota $Domain." -ForegroundColor Green
-Write-Host "Mulai sekarang login ke semua server sebagai $NetBios\Administrator. Selanjutnya: shared storage (iSCSI)." -ForegroundColor Yellow
+Write-Host "Mulai sekarang login ke semua server sebagai $NetBios\Administrator. Selanjutnya: failover cluster (iSCSI Target di DC-01)." -ForegroundColor Yellow
