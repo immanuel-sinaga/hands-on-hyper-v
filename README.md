@@ -6,7 +6,7 @@
 ## Catatan untuk README nanti
 
 - Yang dibutuhkan: spesifikasi laptop dan 6 unduhan beserta link (sama dengan deck slide 2).
-- Persiapan: `scripts/preparation/Prepare-Media.ps1` dijalankan dari folder media, sebelum script lain.
+- Persiapan: `scripts/00-preparation/Prepare-Media.ps1` dijalankan dari folder media, sebelum script lain.
 - Aturan folder: media, repo, lab (`-LabPath`), dan folder `scripts` di tiap VM Windows.
 - Urutan langkah dan nomor video. Header dan pesan sekitar 20 script menulis "lihat README" atau
   "README langkah N": samakan penomorannya.

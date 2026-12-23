@@ -36,16 +36,16 @@
 .EXAMPLE
     # PowerShell sebagai Administrator
     cd C:\ISO                                          # folder media
-    & 'C:\hands-on-hyper-v\scripts\preparation\Prepare-Media.ps1'
+    & 'C:\hands-on-hyper-v\scripts\00-preparation\Prepare-Media.ps1'
 
 .NOTES
     Video       : Persiapan (deck slide 2)
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media; internet aktif
     Sebelumnya  : unduh 6 file di atas ke satu folder (link: README)
-    Sesudahnya  : scripts/00-laptop/00-Setup-Lab.ps1 dari folder media yang sama
+    Sesudahnya  : scripts/01-base-infrastructure/Build-BaseInfra.ps1 dari folder media yang sama
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
     Jangan pindahkan folder media selama lab dipakai: RTR-01 memakai ISO Alpine dari lokasi aslinya.
-    Persiapan, bukan eksekusi: folder sendiri (scripts/preparation), terpisah dari skrip pembangun lab.
+    Persiapan, bukan eksekusi: folder sendiri (scripts/00-preparation), terpisah dari skrip pembangun lab.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path   # folder media; default: folder saat ini (cd)
@@ -312,5 +312,5 @@ Write-Host "  SCVMM 2025          : $($vmmZip.BaseName)\"
 Write-Host '  ADK + WinPE         : ADK-offline\, WinPE-offline\'
 Write-Host "  Alpine              : $(Split-Path $AlpineIso -Leaf)"
 Write-Host ''
-Write-Host 'Selanjutnya: scripts\00-laptop\00-Setup-Lab.ps1 dari folder ini.' -ForegroundColor Yellow
+Write-Host 'Selanjutnya: scripts\01-base-infrastructure\Build-BaseInfra.ps1 dari folder ini.' -ForegroundColor Yellow
 Write-Host "Jangan pindahkan folder ini selama lab dipakai (RTR-01 memakai $(Split-Path $AlpineIso -Leaf) dari sini)." -ForegroundColor Yellow
