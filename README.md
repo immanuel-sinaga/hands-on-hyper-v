@@ -5,10 +5,10 @@
 
 ## Catatan untuk README nanti
 
-- Yang dibutuhkan: spesifikasi laptop dan 6 unduhan beserta link (sama dengan deck slide 2).
+- Yang dibutuhkan: spesifikasi laptop, Hyper-V aktif, dan 6 unduhan beserta link (sama dengan deck slide 2).
 - Persiapan: `scripts/00-preparation/Prepare-Media.ps1` dijalankan dari folder media, sebelum script lain.
-- Sebelum menjalankan script: `Set-ExecutionPolicy -Scope Process Bypass -Force` (default Windows 10/11 = Restricted; repo dari ZIP juga ditandai dari internet).
-- Aturan folder: media, repo, lab (`-LabPath`). Tiap VM Windows: [P1] (lihat Glosarium placeholder di Videomaking guide).
+- Sebelum menjalankan script: `Set-ExecutionPolicy -Scope Process Bypass -Force` (default Windows 11 = Restricted; repo dari ZIP juga ditandai dari internet).
+- Aturan folder: media, repo, lab (`-LabPath`). Semua script dijalankan dari laptop; tidak ada yang disalin ke VM Windows.
 - Urutan langkah dan nomor video. Header dan pesan sekitar 20 script menulis "lihat README" atau
   "README langkah N": samakan penomorannya.
 - Tip QuickEdit Mode, dan catatan "hanya untuk lab".
