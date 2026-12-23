@@ -11,6 +11,7 @@
 - Active Directory: forest, site, dan DC-02 dikerjakan manual (seperti di video), lalu `scripts/02-active-directory/Join-Domain.ps1` memeriksanya dan menggabungkan 4 server lain.
 - Failover cluster: iSCSI Target di DC-01 manual, lalu `scripts/03-failover-cluster/Prepare-ClusterNodes.ps1` (Failover Clustering + MPIO di kedua node, sebelum disk iSCSI dihubungkan). Setelah itu manual: iSCSI Initiator, format disk, cluster `CLU-SITEA`, witness, CSV.
 - SCVMM: `scripts/04-scvmm/Prepare-SCVMM.ps1` dari folder media (akun, izin host, ADK + WinPE, SQL Server). Setelah itu manual: `C:\SCVMM\setup.exe` di SCVMM-01, Run As account, lalu tambah `CLU-SITEA` dan HV-DRC-01.
+- VM-APP-01 dan Hyper-V Replica: `scripts/05-vm-app-replica/Prepare-VMApp.ps1` dari folder media; script menunggu VM-APP-01 dibuat manual, lalu memasang Alpine. Penerima di HV-DRC-01 dan cluster, broker, firewall, uji koneksi, dan replikasi dikerjakan manual, lalu diperiksa `Test-Replica.ps1` (wajib lulus sebelum Uji 4).
 - Sebelum menjalankan script: `Set-ExecutionPolicy -Scope Process Bypass -Force` (default Windows 11 = Restricted; repo dari ZIP juga ditandai dari internet).
 - Aturan folder: media, repo, lab (`-LabPath`). Semua script dijalankan dari laptop; tidak ada yang disalin ke VM Windows.
 - Urutan langkah dan nomor video. Header dan pesan sekitar 20 script menulis "lihat README" atau
