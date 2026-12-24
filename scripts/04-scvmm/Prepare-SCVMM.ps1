@@ -28,7 +28,7 @@
       0. PEMERIKSAAN media, cluster CLU-SITEA, daftar MPIO di kedua node, ketiga host, dan SCVMM-01. Jika ada
          yang tidak sesuai, script menampilkan SEMUA masalah beserta cara memperbaikinya, lalu berhenti
          tanpa mengubah apa pun.
-      1. Akun svc-vmm dan svc-vmmhost, dan container VMMDKM, di DC-01.
+      1. Akun svc-vmm dan svc-vmmhost, dan container VMMDKM, di DC-01. Lalu direplikasi ke DC-02.
       2. Admin lokal dan firewall di HV-NODE-01, HV-NODE-02, HV-DRC-01, dan SCVMM-01.
       3. Installer dibawa ke SCVMM-01 lewat disk sementara (VM lab tidak punya internet). SCVMM disalin ke
          C:\SCVMM di dalam VM; disk sementara dihapus di akhir langkah 4.
@@ -312,6 +312,32 @@ $made = @(Invoke-VM 'DC-01' $DomainCred {
 foreach ($n in $SvcUser, $HostUser, 'VMMDKM') {
     if ($made -contains $n) { Write-Host "  $n dibuat." -ForegroundColor Green } else { Write-Step "$n sudah ada, dilewati." }
 }
+
+# Akun dibuat di DC-01, tetapi HV-DRC-01 dan SCVMM-01 membacanya dari DC-02. Jadwal bawaan antar situs = 3 jam.
+# Change Notification dari Join-Domain.ps1 pun baru berlaku setelah setelannya sampai ke DC-02 dan KCC
+# menghitung ulang. Jadi: dorong replikasi sekarang, jalankan KCC, lalu pastikan akunnya ada di DC-02.
+$script:Step = 'replikasi akun ke DC-02'
+Write-Step 'mengirim akun baru ke DC-02 (replikasi antar situs)...'
+$missing = @()
+for ($i = 0; $i -lt 10; $i++) {
+    if ($i % 3 -eq 0) {
+        Invoke-VMAsDomainAdmin -VMName 'DC-01' -TimeoutMin 5 -Body @'
+cmd.exe /c "repadmin /syncall DC-01 /AdeP >nul 2>&1"
+cmd.exe /c "repadmin /kcc DC-01 >nul 2>&1"
+cmd.exe /c "repadmin /kcc DC-02 >nul 2>&1"
+'@ | Out-Null
+    }
+    $missing = @(Invoke-VM 'DC-02' $DomainCred {
+        param([string[]]$users, $dkm)
+        $ErrorActionPreference = 'Stop'
+        foreach ($u in $users) { if (-not (Get-ADUser -Filter "SamAccountName -eq '$u'" -Server localhost)) { $u } }
+        if (-not (Get-ADObject -Filter "DistinguishedName -eq '$dkm'" -Server localhost)) { 'VMMDKM' }
+    } -ArgumentList @($SvcUser, $HostUser), $DkmDn)
+    if (-not $missing) { break }
+    if ($i -lt 9) { Start-Sleep 15 }
+}
+if ($missing) { throw "$($missing -join ', ') belum sampai ke DC-02. Di DC-01 (PowerShell Admin) jalankan: repadmin /syncall DC-01 /AdeP, lalu repadmin /showrepl DC-02 untuk melihat errornya." }
+Write-Host '  DC-02 sudah menerima akun dan VMMDKM.' -ForegroundColor Green
 
 # ================================================================= 2. ADMIN LOKAL + FIREWALL
 Write-Host "`n[2/4] Admin lokal dan firewall di host" -ForegroundColor Cyan
