@@ -360,7 +360,7 @@ Kerjakan berurutan: Uji 2 memindahkan VM-APP-01 ke node yang dimatikan di Uji 3.
 | 1. SET Teaming | DC-01: `ping -t 10.10.10.21`. Laptop: HV-NODE-01 > *Settings* > Uplink-1 > *Not connected*, 20 detik, lalu kembalikan ke `vSW-SiteA`. | Ping tetap jalan; 0–2 bisa hilang |
 | 2. Live Migration | DC-01: `ping -t 10.10.10.100`. Failover Cluster Manager: VM-APP-01 > *Move > Live Migration* > HV-NODE-02. | VM pindah tanpa mati; 0–1 ping bisa hilang |
 | 3. Hard Crash | Laptop: HV-NODE-02 > *Turn Off*. | Cluster menunggu 240 detik, lalu menyalakan VM lagi di HV-NODE-01 |
-| 4. Site A padam | Laptop: RTR-01 > *Settings* > SiteA > *Not connected*, lalu *Turn Off* DC-01, HV-NODE-01, dan HV-NODE-02. HV-DRC-01: VM-APP-01 > *Replication > Failover*. | Dari SCVMM-01, <http://10.20.20.100> terbuka; perubahan sekitar 30 detik terakhir bisa hilang |
+| 4. Site A padam | Laptop: RTR-01 > *Settings* > SiteA > *Not connected*, lalu *Turn Off* DC-01, HV-NODE-01, dan HV-NODE-02. HV-DRC-01: VM-APP-01 > *Replication > Failover*, lalu *Start* jika VM masih mati. | Dari SCVMM-01, <http://10.20.20.100> terbuka; perubahan sekitar 30 detik terakhir bisa hilang |
 
 **Antara Uji 3 dan Uji 4**, pulihkan lab dulu. Tanpa ini, Uji 4 bisa gagal atau memakai data lama.
 
