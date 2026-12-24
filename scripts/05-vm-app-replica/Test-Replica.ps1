@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Memeriksa Hyper-V Replica yang diatur manual, di kedua arah, lalu menguji IP failover dengan Test Failover.

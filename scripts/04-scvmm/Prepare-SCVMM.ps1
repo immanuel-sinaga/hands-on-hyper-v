@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Menyiapkan semua yang dibutuhkan sebelum SCVMM 2025 dipasang: akun, izin di host Hyper-V, ADK + WinPE,

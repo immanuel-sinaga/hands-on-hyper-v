@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Membangun infrastruktur dasar lab dalam satu langkah: Golden Image, dua virtual switch, 7 VM, router

@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Menyiapkan laptop (L0) dalam satu langkah: Golden Image, dua virtual switch, dan 7 VM lab.

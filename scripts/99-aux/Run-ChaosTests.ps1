@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Menjalankan Uji 1-4 dari laptop (L0) dan memeriksa hasilnya secara otomatis (LULUS/GAGAL).

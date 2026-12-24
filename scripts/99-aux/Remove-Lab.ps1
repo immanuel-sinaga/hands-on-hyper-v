@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Menghapus seluruh lab dari laptop (kebalikan Build-Lab.ps1). TIDAK BISA DIBATALKAN.

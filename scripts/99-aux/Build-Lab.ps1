@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Uji cepat: membangun seluruh lab dari laptop (L0) secara otomatis lewat PowerShell Direct.

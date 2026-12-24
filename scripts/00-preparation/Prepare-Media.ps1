@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Menyiapkan folder media dalam satu langkah: memeriksa 6 unduhan, mengunduh layout offline ADK + WinPE,

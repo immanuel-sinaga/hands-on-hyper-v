@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Membatasi "max server memory" SQL Server di SCVMM-01 agar SQL tidak memakan RAM layanan SCVMM.

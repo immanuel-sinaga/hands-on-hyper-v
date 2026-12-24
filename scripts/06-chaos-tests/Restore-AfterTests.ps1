@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Memulihkan lab setelah uji chaos: Site A hidup lagi, VM-APP-01 berjalan di cluster, dan replikasi ke

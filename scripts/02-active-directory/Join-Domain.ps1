@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Memeriksa Active Directory yang dibuat manual di DC-01 dan DC-02, lalu menggabungkan server lain ke

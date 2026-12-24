@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+
 <#
 .SYNOPSIS
     Menyiapkan HV-NODE-01 dan HV-NODE-02 untuk cluster: memasang Failover Clustering dan MPIO, lalu mengisi
