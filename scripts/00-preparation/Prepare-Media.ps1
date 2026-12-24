@@ -45,6 +45,7 @@
     Sebelumnya  : unduh 6 file di atas ke satu folder (link: README)
     Sesudahnya  : scripts/01-base-infrastructure/Build-BaseInfra.ps1 dari folder media yang sama
     Pemulihan   : script berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
+                  Ctrl+C ikut menghentikan installer ADK/WinPE. Menutup jendela tidak.
     Jangan pindahkan folder media sampai lab selesai dibangun: langkah-langkah berikutnya memakai isinya.
     Persiapan, bukan eksekusi: folder sendiri (scripts/00-preparation), terpisah dari script pembangun lab.
 #>
@@ -254,6 +255,11 @@ if ($Work.Count) {
     if ($freeGB -lt 6) { Add-Problem "Ruang kosong di $root" "$freeGB GB" 'min. 6 GB' 'kosongkan drive ini, atau pindahkan folder media ke drive lain' }
 }
 
+# --- installer dari jalankan sebelumnya (mis. jendela ditutup saat mengunduh) masih menulis ke folder yang sama
+if (@($Work.Keys | Where-Object { $_ -like 'layout-*' }) -and (Get-Process adksetup, adkwinpesetup -ErrorAction SilentlyContinue)) {
+    Add-Problem 'Installer ADK/WinPE' 'masih berjalan dari sebelumnya' 'tidak berjalan' 'Get-Process adksetup, adkwinpesetup -ErrorAction SilentlyContinue | Stop-Process -Force'
+}
+
 Stop-IfProblems
 Write-Host '  Semua pemeriksaan lulus.' -ForegroundColor Green
 
@@ -286,9 +292,16 @@ if ($todo) {
         Write-Step "$leaf /layout -> $dir (mengunduh)..."
         $p = Start-Process -FilePath $l.Exe -ArgumentList '/quiet', '/layout', "`"$dir`"" -PassThru
         $null = $p.Handle   # agar ExitCode terbaca setelah proses selesai (Windows PowerShell 5.1)
-        while (-not $p.HasExited) {
-            Start-Sleep 30
-            Write-Host ("    {0:HH:mm:ss}  {1}: {2:N2} GB" -f (Get-Date), $leaf, ((Get-FolderBytes $dir) / 1GB)) -ForegroundColor DarkGray
+        try {
+            while (-not $p.HasExited) {
+                Start-Sleep 30
+                Write-Host ("    {0:HH:mm:ss}  {1}: {2:N2} GB" -f (Get-Date), $leaf, ((Get-FolderBytes $dir) / 1GB)) -ForegroundColor DarkGray
+            }
+        } finally {
+            # Ctrl+C: installer adalah program terpisah dan tetap mengunduh jika tidak ikut dihentikan.
+            if (-not $p.HasExited) {
+                foreach ($q in [Diagnostics.Process]::GetProcessesByName([IO.Path]::GetFileNameWithoutExtension($leaf))) { try { $q.Kill() } catch {} }
+            }
         }
         if ($p.ExitCode -ne 0) { throw "$leaf /layout gagal (kode $($p.ExitCode)). Cek internet laptop; log ADK ada di $env:TEMP." }
         if (-not (Test-Path "$dir\$leaf")) { Copy-Item $l.Exe $dir }

@@ -428,6 +428,7 @@ Tambahkan `-LabPath`. Folder media dan repo tidak disentuh.
 | Script seperti macet | Judul jendela diawali *Select*? Jendelanya terklik dan script terjeda. Tekan Enter. |
 | *credential is invalid* | VM masih menyiapkan Windows (belum sampai layar login): tunggu sampai selesai. Sudah di layar login: password berbeda dengan yang dipakai saat VM dibuat di langkah 1. |
 | Disk cluster *Online (No Access)*, atau tidak bisa ditulis | Restart HV-NODE-01 dan HV-NODE-02; DC-01 tetap menyala. |
+| Folder `ADK-offline` muncul lagi setelah dihapus | Installernya masih berjalan: `Get-Process adksetup, adkwinpesetup -ErrorAction SilentlyContinue \| Stop-Process -Force`, lalu hapus foldernya. |
 | VM Alpine tidak mau boot dari ISO | *Settings > Security*: Secure Boot harus mati. |
 | Server Windows di lab tidak punya internet | Tidak masalah: installer yang dibutuhkan dibawa script dari folder media. |
 
