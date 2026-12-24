@@ -51,6 +51,7 @@
                     Service account     : VDC\svc-vmm, password lab
                     Distributed Key Mgmt: CN=VMMDKM,DC=vdc,DC=lab
                   Lalu di konsol: Run As account dengan VDC\svc-vmmhost, tambah CLU-SITEA dan HV-DRC-01.
+                  Setelah itu restart HV-NODE-02, lalu HV-NODE-01, dan pastikan disk 40 GB Online.
     Password    : password lab yang sama dengan Build-BaseInfra.ps1; dipakai juga untuk kedua akun baru.
     Pemulihan   : script berhenti di tengah? Perbaiki penyebabnya, lalu jalankan lagi.
 #>

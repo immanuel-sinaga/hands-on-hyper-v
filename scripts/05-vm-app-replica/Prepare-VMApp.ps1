@@ -34,7 +34,8 @@
 
 .NOTES
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media. Butuh internet.
-    Sebelumnya  : SCVMM selesai (CLU-SITEA dan HV-DRC-01 sudah ditambahkan di konsolnya)
+    Sebelumnya  : SCVMM selesai (CLU-SITEA dan HV-DRC-01 sudah ditambahkan di konsolnya), dan kedua node
+                  sudah di-restart sesudahnya
     Sesudahnya  : Hyper-V Replica manual, lalu Test-Replica.ps1
     Password    : password lab yang sama dengan Build-BaseInfra.ps1
     Pemulihan   : script berhenti di tengah? Perbaiki penyebabnya, lalu jalankan lagi.
