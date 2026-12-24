@@ -1030,13 +1030,7 @@ if ($StartPhase -le 11) {
         Invoke-Command -Session $s { New-Item 'C:\ClusterStorage\Volume1\ISO' -ItemType Directory -Force | Out-Null }
         if (-not (Invoke-Command -Session $s { Test-Path 'C:\ClusterStorage\Volume1\ISO\alpine.iso' })) {
             Write-Step 'menyalin ISO Alpine ke CSV...'
-            # Copy-Item -ToSession langsung ke CSV bisa gagal (RemotePathNotFound): lewat C: dulu, lalu disalin di dalam VM.
-            Copy-Item -Path $AlpineIsoPath -Destination 'C:\Windows\Temp\alpine.iso' -ToSession $s -Force
-            Invoke-Command -Session $s -ErrorAction Stop {
-                $ErrorActionPreference = 'Stop'
-                Copy-Item 'C:\Windows\Temp\alpine.iso' 'C:\ClusterStorage\Volume1\ISO\alpine.iso' -Force
-                Remove-Item 'C:\Windows\Temp\alpine.iso' -Force
-            }
+            Copy-Item -Path $AlpineIsoPath -Destination 'C:\ClusterStorage\Volume1\ISO\alpine.iso' -ToSession $s
         }
     } finally { Remove-PSSession $s }
 

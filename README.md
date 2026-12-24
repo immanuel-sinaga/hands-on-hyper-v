@@ -286,8 +286,17 @@ Script membuat dua akun, memberi izin di host Hyper-V, lalu memasang ADK, WinPE,
    - `CLU-SITEA.vdc.lab` ke host group `Site-A`;
    - `HV-DRC-01.vdc.lab` ke host group `Site-B`.
 
-Muncul *Warning 20620* yang meminta host di-reboot untuk *Network Virtualization*? Lewati. Host tetap berhasil
-ditambahkan, dan fitur itu (jaringan virtual terpisah untuk banyak pelanggan, bagian dari SDN) tidak dipakai di lab ini.
+**Restart kedua node, satu per satu**, sebelum membuat VM-APP-01. DC-01 tetap menyala, karena disk cluster ada di sana.
+SCVMM mengatur MPIO di node yang ditambahkan, dan pengaturan itu butuh restart; tanpa itu, disk cluster bisa berhenti
+menerima tulisan.
+
+1. Restart HV-NODE-02. Tunggu sampai *Up* di *Failover Cluster Manager > Nodes*.
+2. Restart HV-NODE-01. Tunggu sampai *Up*.
+3. *Storage > Disks*: disk 40 GB harus *Online*, bukan *Online (No Access)*.
+
+*Warning 20620* (host minta reboot untuk *Network Virtualization*) di kedua node ikut selesai dengan restart ini. Di
+HV-DRC-01 boleh dilewati: fitur itu (jaringan virtual terpisah untuk banyak pelanggan, bagian dari SDN) tidak dipakai di
+lab ini.
 
 *Warning 26179* (Multipath I/O) di HV-DRC-01 juga wajar: host itu tidak memakai disk iSCSI, jadi MPIO tidak dipasang.
 
@@ -417,6 +426,7 @@ Tambahkan `-LabPath`. Folder media dan repo tidak disentuh.
 | Script berhenti dengan `[GAGAL]` | Ikuti baris *Perbaiki*, lalu jalankan script yang sama lagi. |
 | Script seperti macet | Judul jendela diawali *Select*? Jendelanya terklik dan script terjeda. Tekan Enter. |
 | *credential is invalid* | VM masih menyiapkan Windows (belum sampai layar login): tunggu sampai selesai. Sudah di layar login: password berbeda dengan yang dipakai saat VM dibuat di langkah 1. |
+| Disk cluster *Online (No Access)*, atau tidak bisa ditulis | Restart HV-NODE-01 dan HV-NODE-02; DC-01 tetap menyala. |
 | VM Alpine tidak mau boot dari ISO | *Settings > Security*: Secure Boot harus mati. |
 | Server Windows di lab tidak punya internet | Tidak masalah: installer yang dibutuhkan dibawa script dari folder media. |
 

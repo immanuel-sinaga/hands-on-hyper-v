@@ -266,6 +266,11 @@ $c = Invoke-VM 'HV-NODE-01' $DomainCred {
         Name  = [string]$k.Name
         Up    = @(if ($k) { Get-ClusterNode | Where-Object { "$($_.State)" -eq 'Up' } | ForEach-Object { [string]$_.Name } })
         Csv   = Test-Path $csv
+        # Disk cluster bisa tampil Online tetapi menolak tulisan ("Online (No Access)"); hanya uji tulis yang memastikan.
+        Write = $(if (Test-Path $csv) {
+            try { Set-Content -Path "$csv\_uji-tulis.tmp" -Value 'x' -ErrorAction Stop; 'OK' } catch { [string]$_.Exception.Message }
+            Remove-Item "$csv\_uji-tulis.tmp" -Force -ErrorAction SilentlyContinue
+        })
         Iso   = $(if (Test-Path $iso) { (Get-Item $iso).Length } else { 0 })
     }
 } -ArgumentList $Csv, $CsvIso
@@ -274,6 +279,7 @@ if ($c.Name -ne 'CLU-SITEA') { Add-Problem 'Cluster' $(if ($c.Name) { $c.Name } 
 else {
     foreach ($n in $Nodes) { if ($c.Up -notcontains $n) { Add-Problem "Node $n di cluster" 'tidak Up' 'Up' "$fcm > Nodes: cek $n, lalu More Actions > Start Cluster Service" } }
     if (-not $c.Csv) { Add-Problem 'Cluster Shared Volume' 'tidak ada' $Csv "$fcm > Storage > Disks > disk 40 GB > Add to Cluster Shared Volumes" }
+    elseif ($c.Write -ne 'OK') { Add-Problem 'Disk cluster' "tidak bisa ditulis ($($c.Write))" 'bisa ditulis' 'restart HV-NODE-01 dan HV-NODE-02 (DC-01 tetap menyala), tunggu keduanya Up' }
 }
 foreach ($n in $HvHosts) {
     if (-not (Invoke-VM $n $DomainCred { [bool](Get-VMSwitch -Name 'SET-vSwitch' -ErrorAction SilentlyContinue) })) {
@@ -324,15 +330,7 @@ else {
     $sess = New-PSSession -VMName 'HV-NODE-01' -Credential $DomainCred
     try {
         Invoke-Command -Session $sess { param($p) New-Item $p -ItemType Directory -Force | Out-Null } -ArgumentList "$Csv\ISO"
-        # Copy-Item -ToSession langsung ke CSV bisa gagal (RemotePathNotFound): lewat C: dulu, lalu disalin di dalam VM.
-        $tmpIso = 'C:\Windows\Temp\alpine.iso'
-        Copy-Item -Path $iso -Destination $tmpIso -ToSession $sess -Force
-        Invoke-Command -Session $sess -ErrorAction Stop {
-            param($from, $to)
-            $ErrorActionPreference = 'Stop'
-            Copy-Item $from $to -Force
-            Remove-Item $from -Force
-        } -ArgumentList $tmpIso, $CsvIso
+        Copy-Item -Path $iso -Destination $CsvIso -ToSession $sess -Force
     } finally { Remove-PSSession $sess }
     Write-Host "  ISO Alpine: $CsvIso" -ForegroundColor Green
 }
