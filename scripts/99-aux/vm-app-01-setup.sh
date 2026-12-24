@@ -45,7 +45,7 @@ CHECK_STOP=0
 on_exit() {
     rc=$?
     if [ "$rc" -ne 0 ] && [ "$CHECK_STOP" -eq 0 ]; then
-        echo "[ERROR] Langkah \"$STEP\" gagal (kode $rc). Lihat pesan di atas dan README langkah 16." >&2
+        echo "[ERROR] Langkah \"$STEP\" gagal (kode $rc). Lihat pesan di atas." >&2
         echo "        Setelah penyebabnya diperbaiki, jalankan skrip ini lagi; yang sudah sesuai dilewati." >&2
     fi
 }

@@ -42,7 +42,7 @@
 .EXAMPLE
     # PowerShell sebagai Administrator
     cd C:\ISO                                       # folder media
-    & 'C:\hands-on-hyper-v\old-scripts\00-laptop\00-Setup-Lab.ps1'
+    & 'C:\hands-on-hyper-v\scripts\99-aux\old-scripts\00-laptop\00-Setup-Lab.ps1'
 
 .EXAMPLE
     # Laptop 64 GB: SCVMM-01 boleh memakai hingga 16 GB; VM disimpan di drive lain
@@ -55,7 +55,7 @@
 .NOTES
     Video       : Scene 2.1 (Laptop & VM)
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media
-    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (README langkah 1-2)
+    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (README bagian Kebutuhan)
     Sesudahnya  : nyalakan RTR-01, instal Alpine (setup-alpine), lalu old-scripts/01-router/rtr-01-setup.sh.
                   VM Windows: saat pertama kali menyala, OOBE meminta password Administrator.
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; yang sudah ada dan sesuai dilewati.
@@ -84,7 +84,7 @@ trap {
     if ($script:CurrentVM) {
         Write-Host "        VM $script:CurrentVM mungkin baru dibuat sebagian: hapus VM itu di Hyper-V Manager." -ForegroundColor Yellow
     }
-    Write-Host '        Lihat README langkah 3. Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
+    Write-Host '        Setelah penyebabnya diperbaiki, jalankan skrip ini lagi;' -ForegroundColor Yellow
     Write-Host '        yang sudah ada dan sesuai akan dilewati.' -ForegroundColor Yellow
     break
 }
