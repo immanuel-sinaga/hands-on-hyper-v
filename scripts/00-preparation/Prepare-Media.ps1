@@ -5,7 +5,7 @@
     mengekstrak SCVMM, lalu memeriksa hasilnya.
 
 .DESCRIPTION
-    Jalankan dari folder media (folder berisi unduhan). Skrip ini berdiri sendiri: tidak memanggil skrip lain.
+    Jalankan dari folder media (folder berisi unduhan). Script ini berdiri sendiri: tidak memanggil script lain.
 
     Isi folder media yang diunduh sendiri (nama file boleh berbeda kecuali yang disebut):
       - ISO Windows Server 2025 Evaluation   : ISO yang berisi edisi Standard (Desktop Experience)
@@ -16,7 +16,7 @@
       - Alpine Linux Virtual x86_64          : alpine-virt-<versi>-x86_64.iso
     File lain di folder ini (mis. SSMS) dibiarkan dan tidak dipakai.
 
-    Yang dibuat skrip ini di folder yang sama (~4,5 GB):
+    Yang dibuat script ini di folder yang sama (~4,5 GB):
       - ADK-offline\    : layout offline ADK  (adksetup.exe /layout, butuh internet)
       - WinPE-offline\  : layout offline WinPE (adkwinpesetup.exe /layout, butuh internet)
       - <nama zip>\     : isi SCVMM*.zip (setup.exe + amd64\Setup\VMServer.ini)
@@ -24,14 +24,14 @@
     lengkapnya diunduh di laptop dengan /layout, lalu dibawa ke SCVMM-01.
 
     Urutan kerja:
-      0. PEMERIKSAAN. Semua diperiksa dulu tanpa mengubah apa pun. Jika ada yang tidak sesuai, skrip
+      0. PEMERIKSAAN. Semua diperiksa dulu tanpa mengubah apa pun. Jika ada yang tidak sesuai, script
          menampilkan SEMUA masalah beserta cara memperbaikinya, lalu berhenti.
       1. Ekstrak SCVMM (dilewati jika sudah lengkap).
       2. Layout offline ADK + WinPE (dilewati jika sudah lengkap).
       3. Pemeriksaan akhir: semua media siap.
 
-    Sudah ada dan lengkap = dilewati, jadi skrip aman dijalankan ulang (juga sebagai pemeriksaan saja).
-    Folder yang tidak lengkap dan bukan buatan skrip ini tidak pernah dihapus.
+    Sudah ada dan lengkap = dilewati, jadi script aman dijalankan ulang (juga sebagai pemeriksaan saja).
+    Folder yang tidak lengkap dan bukan buatan script ini tidak pernah dihapus.
 
 .EXAMPLE
     # PowerShell sebagai Administrator
@@ -40,13 +40,12 @@
     & 'C:\hands-on-hyper-v\scripts\00-preparation\Prepare-Media.ps1'
 
 .NOTES
-    Video       : Persiapan (deck slide 2)
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media; internet aktif
     Sebelumnya  : unduh 6 file di atas ke satu folder (link: README)
     Sesudahnya  : scripts/01-base-infrastructure/Build-BaseInfra.ps1 dari folder media yang sama
-    Pemulihan   : skrip berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
+    Pemulihan   : script berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
     Jangan pindahkan folder media sampai lab selesai dibangun: langkah-langkah berikutnya memakai isinya.
-    Persiapan, bukan eksekusi: folder sendiri (scripts/00-preparation), terpisah dari skrip pembangun lab.
+    Persiapan, bukan eksekusi: folder sendiri (scripts/00-preparation), terpisah dari script pembangun lab.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path   # folder media; default: folder saat ini (cd)
@@ -57,7 +56,7 @@ $script:Step = 'pemeriksaan'
 
 trap {
     Write-Host "`n[ERROR] Langkah '$script:Step' gagal: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '        Setelah penyebabnya diperbaiki, jalankan skrip ini lagi; yang sudah lengkap akan dilewati.' -ForegroundColor Yellow
+    Write-Host '        Setelah penyebabnya diperbaiki, jalankan script ini lagi; yang sudah lengkap akan dilewati.' -ForegroundColor Yellow
     break
 }
 
@@ -71,7 +70,7 @@ function Stop-IfProblems {
     if ($script:Problems.Count -eq 0) { return }
     Write-Host ''
     $script:Problems | ForEach-Object { Write-Host $_ -ForegroundColor Red }
-    Write-Host "`nTidak ada yang diubah. Perbaiki $($script:Problems.Count) masalah di atas, lalu jalankan skrip ini lagi." -ForegroundColor Yellow
+    Write-Host "`nTidak ada yang diubah. Perbaiki $($script:Problems.Count) masalah di atas, lalu jalankan script ini lagi." -ForegroundColor Yellow
     exit 1
 }
 
@@ -231,7 +230,7 @@ foreach ($l in $layouts) {
             elseif (Test-Path $dir) { Test-AdkLayout $dir $l.Exe } else { 'belum ada' }
     if (-not $why) { Write-Step "$($l.Name) $v : layout lengkap ($(Split-Path $dir -Leaf))" }
     elseif ((Test-Path $dir) -and -not $ours -and (Get-ChildItem $dir -Force)) {
-        Add-Problem "Folder $(Split-Path $dir -Leaf)" "tidak lengkap ($why)" 'layout lengkap' 'folder ini bukan buatan skrip ini: pindahkan atau hapus, lalu jalankan lagi'
+        Add-Problem "Folder $(Split-Path $dir -Leaf)" "tidak lengkap ($why)" 'layout lengkap' 'folder ini bukan buatan script ini: pindahkan atau hapus, lalu jalankan lagi'
     } else { Write-Step "$($l.Name) $v : layout akan diunduh ($why)"; $Work["layout-$leaf"] = $l }
 }
 
@@ -243,7 +242,7 @@ if (-not $vmmZip) {
 } elseif ((Test-Path "$VmmDir\.extract-started") -or -not (Find-VmmSetupDir $VmmDir)) {
     $ours = Test-Path "$VmmDir\.extract-started"
     if ((Test-Path $VmmDir) -and -not $ours -and (Get-ChildItem $VmmDir -Force)) {
-        Add-Problem "Folder $($vmmZip.BaseName)" 'tidak berisi setup.exe + amd64\Setup\VMServer.ini' 'hasil ekstrak lengkap' 'folder ini bukan buatan skrip ini: pindahkan atau hapus, lalu jalankan lagi'
+        Add-Problem "Folder $($vmmZip.BaseName)" 'tidak berisi setup.exe + amd64\Setup\VMServer.ini' 'hasil ekstrak lengkap' 'folder ini bukan buatan script ini: pindahkan atau hapus, lalu jalankan lagi'
     } else { Write-Step "SCVMM 2025          : $($vmmZip.Name) akan diekstrak"; $Work['vmm'] = $true }
 } else { Write-Step "SCVMM 2025          : sudah diekstrak ($($vmmZip.BaseName))" }
 
@@ -261,7 +260,7 @@ Write-Host '  Semua pemeriksaan lulus.' -ForegroundColor Green
 if ($Work.Contains('vmm')) {
     $script:Step = 'ekstrak SCVMM'
     Write-Host "`n[1/3] Ekstrak SCVMM" -ForegroundColor Cyan
-    if (Test-Path $VmmDir) { Remove-Item $VmmDir -Recurse -Force }   # hanya folder kosong atau buatan skrip ini
+    if (Test-Path $VmmDir) { Remove-Item $VmmDir -Recurse -Force }   # hanya folder kosong atau buatan script ini
     New-Item $VmmDir -ItemType Directory -Force | Out-Null
     Set-Content "$VmmDir\.extract-started" (Get-Date -Format s)
     Write-Step "$($vmmZip.Name) -> $VmmDir ..."
@@ -280,7 +279,7 @@ if ($todo) {
     foreach ($k in $todo) {
         $l = $Work[$k]; $dir = $l.Dir; $leaf = Split-Path $l.Exe -Leaf
         $script:Step = "layout $leaf"
-        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }   # hanya folder kosong atau buatan skrip ini
+        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }   # hanya folder kosong atau buatan script ini
         New-Item $dir -ItemType Directory -Force | Out-Null
         Set-Content "$dir\.layout-started" (Get-Date -Format s)
         Write-Step "$leaf /layout -> $dir (mengunduh)..."
@@ -293,7 +292,7 @@ if ($todo) {
         if ($p.ExitCode -ne 0) { throw "$leaf /layout gagal (kode $($p.ExitCode)). Cek internet laptop; log ADK ada di $env:TEMP." }
         if (-not (Test-Path "$dir\$leaf")) { Copy-Item $l.Exe $dir }
         $why = Test-AdkLayout $dir $l.Exe
-        if ($why) { throw "$leaf /layout selesai tetapi layout tidak lengkap: $why. Jalankan ulang skrip (folder ini akan diunduh ulang)." }
+        if ($why) { throw "$leaf /layout selesai tetapi layout tidak lengkap: $why. Jalankan ulang script (folder ini akan diunduh ulang)." }
         Remove-Item "$dir\.layout-started" -Force
         Set-Content "$dir\.layout-ok" (Get-Date -Format s)
         Write-Step ("{0}: {1:N2} GB" -f (Split-Path $dir -Leaf), ((Get-FolderBytes $dir) / 1GB))
@@ -306,9 +305,9 @@ $script:Step = 'pemeriksaan akhir'
 Write-Host "`n[3/3] Pemeriksaan akhir" -ForegroundColor Cyan
 foreach ($l in $layouts) {
     $why = Test-AdkLayout $l.Dir $l.Exe
-    if ($why) { Add-Problem "Folder $(Split-Path $l.Dir -Leaf)" $why 'layout lengkap' 'jalankan skrip ini lagi' }
+    if ($why) { Add-Problem "Folder $(Split-Path $l.Dir -Leaf)" $why 'layout lengkap' 'jalankan script ini lagi' }
 }
-if (-not (Find-VmmSetupDir $VmmDir)) { Add-Problem "Folder $($vmmZip.BaseName)" 'tidak lengkap' 'setup.exe + amd64\Setup\VMServer.ini' 'jalankan skrip ini lagi' }
+if (-not (Find-VmmSetupDir $VmmDir)) { Add-Problem "Folder $($vmmZip.BaseName)" 'tidak lengkap' 'setup.exe + amd64\Setup\VMServer.ini' 'jalankan script ini lagi' }
 Stop-IfProblems
 
 Write-Host ''

@@ -4,7 +4,7 @@
 # Dipanggil oleh hv_kvp_daemon saat Hyper-V mengirim pengaturan IP (mis. IP failover
 # 10.20.20.100 saat Unplanned Failover di HV-DRC-01). Argumen pertama: path file ifcfg
 # yang ditulis daemon (berisi DEVICE=, IPADDR=, NETMASK= atau PREFIX=, GATEWAY=, DNS1=).
-# Alpine tidak punya skrip bawaan untuk ini, jadi kita menulis /etc/network/interfaces sendiri.
+# Alpine tidak punya script bawaan untuk ini, jadi kita menulis /etc/network/interfaces sendiri.
 #
 # Dipasang oleh vm-app-01-setup.sh dan diuji oleh Test-Replica.ps1 (Test Failover di HV-DRC-01).
 # Jika gagal, lihat /var/log/hv_set_ifconfig.log di dalam VM.

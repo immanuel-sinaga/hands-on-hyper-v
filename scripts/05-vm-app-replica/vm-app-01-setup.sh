@@ -10,7 +10,7 @@
 #   - hv_set_ifconfig: menerapkan IP failover 10.20.20.100 di Site B (lihat file itu)
 #
 # Hyper-V mengirim IP failover ke dalam VM lewat KVP, tetapi Alpine tidak punya penerimanya. hv_kvp_daemon
-# memanggil skrip bernama hv_set_ifconfig dari folder yang ditanam saat build; skrip ini mencari folder itu
+# memanggil script bernama hv_set_ifconfig dari folder yang ditanam saat build; script ini mencari folder itu
 # di dalam binary dan memasang hv_set_ifconfig di sana. Diuji oleh Test-Replica.ps1 (Test Failover).
 #
 # Dijalankan otomatis saat boot pertama oleh vm-app-01-install.sh; log: /var/log/firstboot.log.
@@ -30,7 +30,7 @@ on_exit() {
     rc=$?
     if [ "$rc" -ne 0 ] && [ "$CHECK_STOP" -eq 0 ]; then
         echo "[ERROR] Langkah \"$STEP\" gagal (kode $rc). Lihat pesan di atas." >&2
-        echo "        Setelah penyebabnya diperbaiki, jalankan skrip ini lagi; yang sudah sesuai dilewati." >&2
+        echo "        Setelah penyebabnya diperbaiki, jalankan script ini lagi; yang sudah sesuai dilewati." >&2
     fi
 }
 trap on_exit EXIT
@@ -43,7 +43,7 @@ problem() {   # problem <apa> <ditemukan> <seharusnya> <perbaiki>
 stop_if_problems() {
     if [ "$PROBLEMS" -gt 0 ]; then
         echo
-        echo "$1 Perbaiki $PROBLEMS masalah di atas, lalu jalankan skrip ini lagi."
+        echo "$1 Perbaiki $PROBLEMS masalah di atas, lalu jalankan script ini lagi."
         CHECK_STOP=1
         exit 1
     fi
@@ -66,20 +66,20 @@ iface_field() {   # iface_field <nic> <address|mask|gateway|mode>
 # ================================================================= 0. PEMERIKSAAN
 echo "Pemeriksaan awal..."
 if [ "$(id -u)" -ne 0 ]; then
-    problem "Pengguna" "$(id -un)" "root" "login sebagai root, lalu jalankan skrip ini lagi"
+    problem "Pengguna" "$(id -un)" "root" "login sebagai root, lalu jalankan script ini lagi"
 fi
 if [ ! -f /etc/alpine-release ]; then
-    problem "Sistem operasi" "bukan Alpine" "Alpine Linux" "jalankan skrip ini di VM-APP-01"
+    problem "Sistem operasi" "bukan Alpine" "Alpine Linux" "jalankan script ini di VM-APP-01"
 fi
 if [ "$(awk '$2 == "/" { print $3 }' /proc/mounts | tail -n 1)" = "tmpfs" ]; then
     problem "Alpine" "masih berjalan dari ISO (live)" "terinstal ke disk" \
-        "jalankan setup-alpine, pilih disk sda mode sys, reboot, lalu jalankan skrip ini lagi"
+        "jalankan setup-alpine, pilih disk sda mode sys, reboot, lalu jalankan script ini lagi"
 fi
 if [ ! -e /sys/class/net/eth0 ]; then
     problem "NIC eth0" "tidak ada" "ada (terhubung ke SET-vSwitch)" "di node cluster: Get-VMNetworkAdapter -VMName VM-APP-01 harus terhubung ke SET-vSwitch"
 fi
 if [ ! -f "$HERE/hv_set_ifconfig" ]; then
-    problem "File hv_set_ifconfig" "tidak ada di $HERE" "di folder yang sama dengan skrip ini" \
+    problem "File hv_set_ifconfig" "tidak ada di $HERE" "di folder yang sama dengan script ini" \
         "salin juga hv_set_ifconfig dari folder scripts/05-vm-app-replica repo ke $HERE"
 fi
 
@@ -87,10 +87,10 @@ net_plan="write"
 addr=$(iface_field eth0 address)
 if [ -n "$addr" ]; then
     mask=$(iface_field eth0 mask); gw=$(iface_field eth0 gateway); mode=$(iface_field eth0 mode)
-    fix="setup-interfaces, pilih eth0, ketik $APP_IP, netmask 255.255.255.0, gateway $APP_GW; lalu jalankan skrip ini lagi"
+    fix="setup-interfaces, pilih eth0, ketik $APP_IP, netmask 255.255.255.0, gateway $APP_GW; lalu jalankan script ini lagi"
     if [ "$addr" = "10.20.20.100" ]; then
         problem "Alamat eth0" "$addr (IP failover Site B)" "$APP_IP" \
-            "VM ini sedang berjalan sebagai replika di Site B; skrip ini untuk VM-APP-01 di Site A"
+            "VM ini sedang berjalan sebagai replika di Site B; script ini untuk VM-APP-01 di Site A"
     elif [ "$addr" != "$APP_IP" ]; then
         problem "Alamat eth0" "$addr" "$APP_IP" "$fix"
     elif [ "$mode" != "static" ]; then
@@ -184,7 +184,7 @@ if [ -z "${KVP_DIR:-}" ]; then
 fi
 if [ -z "${KVP_DIR:-}" ]; then
     KVP_DIR=/usr/libexec/hypervkvpd
-    echo "  PERINGATAN: folder skrip KVP tidak terdeteksi (butuh internet untuk binutils), memakai default $KVP_DIR." >&2
+    echo "  PERINGATAN: folder script KVP tidak terdeteksi (butuh internet untuk binutils), memakai default $KVP_DIR." >&2
     echo "  Pastikan lewat Test Failover: /var/log/hv_set_ifconfig.log harus terisi." >&2
 fi
 mkdir -p "$KVP_DIR"

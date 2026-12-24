@@ -185,7 +185,8 @@ foreach ($n in $HvHosts) {
     }
     if ($bad) {
         $where = if ($n -eq $Drc) { "Hyper-V Manager di $n > Hyper-V Settings > Replication Configuration" } else { "Failover Cluster Manager > Roles > $Broker > Replication Settings" }
-        Add-Result "Penerima $n" $bad '' "${where}: Enable this computer as a Replica server, Use Kerberos (HTTP) port 80, Allow replication from any authenticated server, $store"
+        Add-Result "Penerima $n" $bad '' ("${where}: Enable this computer as a Replica server, Use Kerberos (HTTP) port 80, Allow replication from any authenticated server, $store" +
+            $(if ($n -ne $Drc) { ". Sudah diisi di broker? Terapkan langsung di ${n}: Set-VMReplicationServer -ReplicationEnabled `$true -AllowedAuthenticationType Kerberos -KerberosAuthenticationPort 80 -ReplicationAllowedFromAnyServer `$true -DefaultStorageLocation $store" }))
     } else { Add-Result "Penerima $n" @() "Kerberos port 80, $store" '' }
     Add-Result "Firewall $n" $(if (-not $r.Firewall) { 'aturan masih mati' }) $FwName "di ${n}: Enable-NetFirewallRule -DisplayName '$FwName'"
 }

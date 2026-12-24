@@ -360,7 +360,7 @@ if ($otherNat) {
          (($otherNat | ForEach-Object { "Remove-NetNat -Name '$($_.Name)'" }) -join '; '))
 }
 
-# --- ruang disk: build baru butuh ~45-65 GB; minta 80 GB kosong .
+# --- ruang disk: build baru butuh ~45-65 GB; minta 80 GB kosong.
 $root = [System.IO.Path]::GetPathRoot($LabPath)
 $psd  = if ($root) { Get-PSDrive -Name $root.TrimEnd(':\') -ErrorAction SilentlyContinue }
 if (-not $psd) {
