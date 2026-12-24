@@ -324,7 +324,15 @@ else {
     $sess = New-PSSession -VMName 'HV-NODE-01' -Credential $DomainCred
     try {
         Invoke-Command -Session $sess { param($p) New-Item $p -ItemType Directory -Force | Out-Null } -ArgumentList "$Csv\ISO"
-        Copy-Item -Path $iso -Destination $CsvIso -ToSession $sess -Force
+        # Copy-Item -ToSession langsung ke CSV bisa gagal (RemotePathNotFound): lewat C: dulu, lalu disalin di dalam VM.
+        $tmpIso = 'C:\Windows\Temp\alpine.iso'
+        Copy-Item -Path $iso -Destination $tmpIso -ToSession $sess -Force
+        Invoke-Command -Session $sess -ErrorAction Stop {
+            param($from, $to)
+            $ErrorActionPreference = 'Stop'
+            Copy-Item $from $to -Force
+            Remove-Item $from -Force
+        } -ArgumentList $tmpIso, $CsvIso
     } finally { Remove-PSSession $sess }
     Write-Host "  ISO Alpine: $CsvIso" -ForegroundColor Green
 }
