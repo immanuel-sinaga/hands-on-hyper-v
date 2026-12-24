@@ -107,6 +107,8 @@ Nama lain yang dipakai: domain `vdc.lab` (NetBIOS `VDC`), cluster `CLU-SITEA` (1
   huruf kecil, angka, dan simbol. Jangan pakai tanda kutip ganda (`"`).
 - Setiap script memeriksa kondisi lab lebih dulu. Jika ada yang kurang, script berhenti dan menampilkan cara
   memperbaikinya. Setelah diperbaiki, jalankan script yang sama lagi; yang sudah selesai dilewati.
+- Selama lab berjalan, colokkan laptop ke listrik dan matikan *Sleep*. Sleep menjeda semua VM, dan koneksi di
+  antaranya, termasuk disk cluster, bisa terputus.
 - Kerjakan langkah secara berurutan. Setelah domain dibuat, login di VM Windows memakai `VDC\Administrator`.
 
 ## 0. Persiapan
@@ -143,7 +145,7 @@ Selesai jika keenam VM Windows LULUS.
 
 1. Hyper-V Manager > *Virtual Switch Manager* > *Internal*, nama `vSW-Demo`.
 2. *New > Virtual Machine*: `Demo-Windows`, Generation 2, RAM 3072 MB tanpa Dynamic Memory, switch `vSW-Demo`, disk
-   40 GB, ISO Windows Server 2025. Di *Settings*: Processor 4.
+   40 GB, ISO Windows Server 2025.
 3. Selama VM masih mati, di PowerShell laptop:
 
    ```powershell
@@ -153,7 +155,7 @@ Selesai jika keenam VM Windows LULUS.
    Set-VMNetworkAdapter -VMName Demo-Windows -DeviceNaming On
    ```
 
-4. *Settings* > Uplink-1 dan Uplink-2 > *Advanced Features* > centang *Enable MAC address spoofing*.
+4. *Settings*: Processor 4. Lalu Uplink-1 dan Uplink-2 > *Advanced Features* > centang *Enable MAC address spoofing*.
 
 **Di dalam Demo-Windows**
 
@@ -287,8 +289,7 @@ Script membuat dua akun, memberi izin di host Hyper-V, lalu memasang ADK, WinPE,
    - `HV-DRC-01.vdc.lab` ke host group `Site-B`.
 
 **Restart kedua node, satu per satu**, sebelum membuat VM-APP-01. DC-01 tetap menyala, karena disk cluster ada di sana.
-SCVMM mengatur MPIO di node yang ditambahkan, dan pengaturan itu butuh restart; tanpa itu, disk cluster bisa berhenti
-menerima tulisan.
+Menambahkan host ke SCVMM bisa mengganggu koneksi storage, dan disk cluster bisa berhenti menerima tulisan.
 
 1. Restart HV-NODE-02. Tunggu sampai *Up* di *Failover Cluster Manager > Nodes*.
 2. Restart HV-NODE-01. Tunggu sampai *Up*.
