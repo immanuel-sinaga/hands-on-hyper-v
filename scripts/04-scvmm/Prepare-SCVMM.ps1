@@ -316,8 +316,8 @@ foreach ($n in $SvcUser, $HostUser, 'VMMDKM') {
 }
 
 # Akun dibuat di DC-01, tetapi HV-DRC-01 dan SCVMM-01 membacanya dari DC-02. Jadwal bawaan antar situs = 3 jam.
-# Change Notification dari Join-Domain.ps1 pun baru berlaku setelah setelannya sampai ke DC-02 dan KCC
-# menghitung ulang. Jadi: dorong replikasi sekarang, jalankan KCC, lalu pastikan akunnya ada di DC-02.
+# Join-Domain.ps1 sudah menyalakan Change Notification, tetapi langkah ini tidak bergantung padanya: dorong
+# replikasi sekarang, jalankan KCC, lalu pastikan akunnya ada di DC-02.
 $script:Step = 'replikasi akun ke DC-02'
 Write-Step 'mengirim akun baru ke DC-02 (replikasi antar situs)...'
 $missing = @()

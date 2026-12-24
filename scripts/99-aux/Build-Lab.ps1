@@ -235,26 +235,48 @@ function Write-Phase($n, $text) { Write-Host "`n=== Fase $n - $text ===" -Foregr
 function Write-Step($text)      { Write-Host "  > $text" -ForegroundColor Gray }
 
 function Wait-VMReady {
+    # Siap = login diterima DAN Windows selesai setup pertama. Login bisa diterima lebih awal, saat layar VM
+    # masih "Finalizing your settings", lalu ditolak lagi; karena itu status setup ikut diperiksa.
     param([string]$VMName, [pscredential]$Cred, [int]$TimeoutMin = 30)
-    $deadline = (Get-Date).AddMinutes($TimeoutMin)
-    Write-Step "menunggu $VMName siap (PowerShell Direct, $($Cred.UserName))..."
-    $tries = 0
-    while ((Get-Date) -lt $deadline) {
+    $start = Get-Date
+    $nextInfo = 2; $hinted = $false; $last = ''
+    Write-Step "menunggu $VMName siap (Windows masih booting atau setup)..."
+    while (((Get-Date) - $start).TotalMinutes -lt $TimeoutMin) {
         try {
-            Invoke-Command -VMName $VMName -Credential $Cred -ScriptBlock { $env:COMPUTERNAME } -ErrorAction Stop | Out-Null
-            return
-        } catch {
-            # Error yang sama terus-menerus (mis. "credential is invalid" padahal VM sudah lama hidup) = cek password.
-            if ((++$tries % 8) -eq 0) { Write-Host "    belum siap: $($_.Exception.Message)" -ForegroundColor DarkGray }
-            Start-Sleep -Seconds 15
+            $state = Invoke-Command -VMName $VMName -Credential $Cred -ErrorAction Stop -ScriptBlock {
+                (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Setup\State' -ErrorAction SilentlyContinue).ImageState
+            }
+            if ($state -eq 'IMAGE_STATE_COMPLETE') { Write-Step "$VMName siap."; return }
+            $last = "setup Windows belum selesai ($state)"
+        } catch { $last = $_.Exception.Message }
+        $min = [int][math]::Floor(((Get-Date) - $start).TotalMinutes)
+        if ($min -ge $nextInfo) {
+            $note = if ($min -lt 10) { 'masih menyiapkan Windows. Normal, biarkan berjalan.' } else { "belum siap: $last" }
+            Write-Host "    $VMName ($min menit): $note" -ForegroundColor DarkGray
+            $nextInfo = $min + 2
         }
+        if ($min -ge 10 -and -not $hinted -and $last -like '*credential is invalid*') {
+            Write-Host "    Layar $VMName sudah 'Press Ctrl+Alt+Delete'? Berarti password berbeda dengan saat VM dibuat: Ctrl+C, lalu jalankan lagi dengan password itu." -ForegroundColor Yellow
+            $hinted = $true
+        }
+        Start-Sleep -Seconds 15
     }
-    throw "$VMName tidak bisa dihubungi dengan $($Cred.UserName) dalam $TimeoutMin menit."
+    throw "$VMName belum siap setelah $TimeoutMin menit. Lihat layarnya: Hyper-V Manager > $VMName > Connect. Masih menyiapkan Windows: tunggu, lalu lanjutkan dengan -StartPhase. Sudah di layar login: password berbeda dengan saat VM dibuat. (Pesan terakhir: $last)"
 }
 
 function Invoke-VM {
     param([string]$VMName, [pscredential]$Cred, [scriptblock]$ScriptBlock, [object[]]$ArgumentList = @())
-    Invoke-Command -VMName $VMName -Credential $Cred -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList -ErrorAction Stop
+    # Saat boot pertama, login yang baru saja berhasil bisa ditolak lagi sesaat ("credential is invalid").
+    # Login ditolak = blok belum berjalan, jadi aman diulang (maks. 5 menit).
+    for ($try = 1; ; $try++) {
+        try {
+            return Invoke-Command -VMName $VMName -Credential $Cred -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList -ErrorAction Stop
+        } catch {
+            if ($try -ge 20 -or $_.Exception.Message -notlike '*credential is invalid*') { throw }
+            if ($try -eq 1) { Write-Step "${VMName}: login ditolak sesaat, dicoba lagi..." }
+            Start-Sleep -Seconds 15
+        }
+    }
 }
 
 function Restart-VMGuest {

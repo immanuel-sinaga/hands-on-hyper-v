@@ -21,7 +21,8 @@
          menampilkan SEMUA masalah beserta cara memperbaikinya, lalu berhenti tanpa mengubah apa pun.
          Nama domain diperiksa karena langkah berikutnya (cluster, SCVMM, Replica) memakai vdc.lab dan VDC.
       1. Change Notification di DEFAULTIPSITELINK: perubahan AD langsung dikirim ke situs lain, tidak
-         menunggu jadwal. Pengaturan ini tersembunyi di GUI, jadi dikerjakan script.
+         menunggu jadwal. Pengaturan ini tersembunyi di GUI, jadi dikerjakan script. Lalu dikirim ke DC-02,
+         supaya berlaku sekarang juga.
       2. Join keempat server ke vdc.lab, lalu restart.
       3. Uji: setiap server anggota vdc.lab, hubungannya ke domain sehat, dan masuk ke site yang benar.
 
@@ -93,6 +94,49 @@ function Wait-VMReady {
         try { Invoke-VM $VMName $Cred { $env:COMPUTERNAME } | Out-Null; return } catch { $last = $_.Exception.Message; Start-Sleep 15 }
     }
     throw "$VMName tidak bisa dihubungi dalam $TimeoutMin menit: $last"
+}
+
+# Menjalankan perintah di dalam VM sebagai VDC\Administrator lewat tugas terjadwal (token logon penuh),
+# untuk repadmin yang menghubungi domain controller lain (sesi remote biasa tidak meneruskan login).
+function Invoke-VMAsDomainAdmin {
+    param([string]$VMName, [string]$Body, [int]$TimeoutMin = 60)
+    $sb = {
+        param($body, $pw, $timeoutMin)
+        $dir = 'C:\LabTmp'; New-Item $dir -ItemType Directory -Force | Out-Null
+        $id  = [guid]::NewGuid().ToString('N').Substring(0, 8)
+        $ps  = "$dir\task-$id.ps1"; $log = "$dir\task-$id.log"
+        $wrapped = @"
+`$ErrorActionPreference = 'Stop'
+try {
+    & {
+$body
+    } *>&1 | Out-String -Stream -Width 220 | Add-Content -Path '$log'
+    exit 0
+} catch {
+    (`$_ | Out-String -Width 220) | Add-Content -Path '$log'
+    exit 1
+}
+"@
+        Set-Content -Path $ps -Value $wrapped -Encoding UTF8
+        try {
+            $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps`""
+            Register-ScheduledTask -TaskName "Lab-$id" -Action $act -User 'VDC\Administrator' -Password $pw -RunLevel Highest | Out-Null
+            Start-ScheduledTask -TaskName "Lab-$id"
+            Start-Sleep -Seconds 5
+            $deadline = (Get-Date).AddMinutes($timeoutMin)
+            while ((Get-ScheduledTask -TaskName "Lab-$id").State -in 'Running', 'Queued') {
+                if ((Get-Date) -gt $deadline) { Stop-ScheduledTask -TaskName "Lab-$id"; break }
+                Start-Sleep -Seconds 5
+            }
+            $res = (Get-ScheduledTaskInfo -TaskName "Lab-$id").LastTaskResult
+            Unregister-ScheduledTask -TaskName "Lab-$id" -Confirm:$false
+        } finally {
+            Remove-Item $ps -Force -ErrorAction SilentlyContinue
+        }
+        if (Test-Path $log) { Get-Content $log; Remove-Item $log -Force }
+        if ($res -ne 0) { throw "Tugas gagal (kode $res). Lihat output di atas." }
+    }
+    Invoke-VM -VMName $VMName -Cred $DomainCred -ScriptBlock $sb -ArgumentList $Body, $Pw, $TimeoutMin
 }
 
 # Keanggotaan domain dibaca dari Windows, BUKAN dari berhasil-tidaknya login: lewat PowerShell Direct,
@@ -265,7 +309,35 @@ $changed = Invoke-VM 'DC-01' $guest['DC-01'].Cred {
     Set-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -Replace @{ options = ($old -bor 1) }
     $true
 }
-if ($changed) { Write-Host '  DEFAULTIPSITELINK: aktif.' -ForegroundColor Green } else { Write-Step 'sudah aktif, dilewati.' }
+if (-not $changed) { Write-Step 'sudah aktif di DC-01.' }
+# Pengaturan ini sendiri harus sampai ke DC-02 dulu, dan jadwal bawaan antar situs = 3 jam. Jadi: kirim sekarang,
+# lalu jalankan KCC di kedua DC supaya koneksi replikasinya memakai pengaturan baru.
+$script:Step = 'Change Notification ke DC-02'
+$seen = $false
+for ($i = 0; $i -lt 20 -and -not $seen; $i++) {
+    try {
+        $seen = [bool](Invoke-VM 'DC-02' $DomainCred {
+            $l = Get-ADReplicationSiteLink -Filter "Name -eq 'DEFAULTIPSITELINK'" -Properties options -Server localhost -ErrorAction Stop
+            [bool]([int]$l.options -band 1)
+        })
+    } catch { $seen = $false }
+    # Di putaran pertama selalu dikirim: pengaturan bisa sudah sampai, tetapi KCC belum menghitung ulang.
+    if ($i -eq 0 -or (-not $seen -and $i % 4 -eq 0)) {
+        if ($i -eq 0) { Write-Step 'mengirim pengaturan ke DC-02 dan menghitung ulang koneksi replikasi...' }
+        try {
+            Invoke-VMAsDomainAdmin -VMName 'DC-01' -TimeoutMin 5 -Body @'
+foreach ($round in 1, 2) {
+    cmd.exe /c "repadmin /kcc DC-01 >nul 2>&1"
+    cmd.exe /c "repadmin /kcc DC-02 >nul 2>&1"
+    cmd.exe /c "repadmin /syncall DC-01 /AdeP >nul 2>&1"
+}
+'@ | Out-Null
+        } catch { Write-Step "pengiriman gagal, dicoba lagi: $($_.Exception.Message)" }
+    }
+    if (-not $seen) { Start-Sleep 15 }
+}
+if ($seen) { Write-Host '  DEFAULTIPSITELINK: aktif di DC-01 dan DC-02.' -ForegroundColor Green }
+else { Write-Warning 'Pengaturan belum sampai ke DC-02 dalam 5 menit. Langkah berikutnya tetap jalan; periksa di DC-01: repadmin /showrepl DC-02' }
 
 # ================================================================= 2. JOIN
 Write-Host "`n[2/3] Join ke $Domain" -ForegroundColor Cyan
