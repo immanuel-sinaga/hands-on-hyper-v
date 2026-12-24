@@ -285,6 +285,9 @@ Script membuat dua akun, memberi izin di host Hyper-V, lalu memasang ADK, WinPE,
    - `CLU-SITEA.vdc.lab` ke host group `Site-A`;
    - `HV-DRC-01.vdc.lab` ke host group `Site-B`.
 
+Muncul *Warning 20620* yang meminta host di-reboot untuk *Network Virtualization*? Lewati. Host tetap berhasil
+ditambahkan, dan fitur itu (jaringan virtual terpisah untuk banyak pelanggan, bagian dari SDN) tidak dipakai di lab ini.
+
 ## 5. VM-APP-01 & Hyper-V Replica
 
 **Membuat VM-APP-01**
