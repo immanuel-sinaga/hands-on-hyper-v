@@ -246,8 +246,9 @@ Untuk disk 1 GB dan 40 GB: *Online* > *Initialize* (GPT) > *New Simple Volume*, 
 
 **HV-NODE-01: cluster** (*Failover Cluster Manager*)
 
-1. *Validate Configuration*: kedua node, semua test. Peringatan kuning soal jaringan wajar di lab ini; tanda merah harus
-   diperbaiki dulu.
+1. *Validate Configuration*: kedua node, semua test. Tanda merah harus diperbaiki dulu. Peringatan kuning ini wajar di
+   lab: *Validate Network Communication* (satu jaringan), *Validate Microsoft MPIO-based disks* (satu jalur ke storage),
+   dan *Validate Software Update Levels*.
 2. *Create Cluster*: `CLU-SITEA`, alamat `10.10.10.30`, *Add all eligible storage to the cluster* dicentang.
 3. *Storage > Disks*: disk 1 GB harus menjadi *Disk Witness in Quorum*. Jika bukan, atur lewat
    *More Actions > Configure Cluster Quorum Settings*.
@@ -287,6 +288,8 @@ Script membuat dua akun, memberi izin di host Hyper-V, lalu memasang ADK, WinPE,
 
 Muncul *Warning 20620* yang meminta host di-reboot untuk *Network Virtualization*? Lewati. Host tetap berhasil
 ditambahkan, dan fitur itu (jaringan virtual terpisah untuk banyak pelanggan, bagian dari SDN) tidak dipakai di lab ini.
+
+*Warning 26179* (Multipath I/O) di HV-DRC-01 juga wajar: host itu tidak memakai disk iSCSI, jadi MPIO tidak dipasang.
 
 ## 5. VM-APP-01 & Hyper-V Replica
 
