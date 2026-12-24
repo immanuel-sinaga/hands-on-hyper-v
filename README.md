@@ -410,7 +410,7 @@ Tambahkan `-LabPath`. Folder media dan repo tidak disentuh.
 | *running scripts is disabled on this system* | Jalankan `Set-ExecutionPolicy -Scope Process Bypass -Force` di jendela itu. |
 | Script berhenti dengan `[GAGAL]` | Ikuti baris *Perbaiki*, lalu jalankan script yang sama lagi. |
 | Script seperti macet | Judul jendela diawali *Select*? Jendelanya terklik dan script terjeda. Tekan Enter. |
-| *credential is invalid* | Password berbeda dengan yang dipakai saat VM dibuat di langkah 1. |
+| *credential is invalid* | VM masih menyiapkan Windows (belum sampai layar login): tunggu sampai selesai. Sudah di layar login: password berbeda dengan yang dipakai saat VM dibuat di langkah 1. |
 | VM Alpine tidak mau boot dari ISO | *Settings > Security*: Secure Boot harus mati. |
 | Server Windows di lab tidak punya internet | Tidak masalah: installer yang dibutuhkan dibawa script dari folder media. |
 
