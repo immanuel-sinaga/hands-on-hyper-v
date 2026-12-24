@@ -76,9 +76,9 @@ Nama lain yang dipakai: domain `vdc.lab` (NetBIOS `VDC`), cluster `CLU-SITEA` (1
 
 | Unduhan | Keterangan |
 |---|---|
-| [Windows Server 2025 Evaluation](https://www.microsoft.com/evalcenter/download-windows-server-2025) | ISO |
-| [SQL Server 2022 Evaluation](https://www.microsoft.com/evalcenter/download-sql-server-2022) | Jalankan installernya, pilih *Download Media* > ISO |
-| [System Center 2025 Virtual Machine Manager](https://www.microsoft.com/evalcenter/download-system-center-2025) | `.zip` |
+| [Windows Server 2025 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025) | ISO |
+| [SQL Server 2022 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022) | Jalankan installernya, pilih *Download Media* > ISO |
+| [System Center 2025 Virtual Machine Manager](https://www.microsoft.com/en-us/evalcenter/download-system-center-2025) | `.zip` |
 | [Windows ADK 10.1.26100.x](https://learn.microsoft.com/windows-hardware/get-started/adk-install) | `adksetup.exe`, bukan versi 10.1.28000 |
 | [WinPE add-on 10.1.26100.x](https://learn.microsoft.com/windows-hardware/get-started/adk-install) | `adkwinpesetup.exe`, dari halaman yang sama |
 | [Alpine Linux Virtual x86_64 3.23.4](https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso) | ISO, jangan ganti namanya |
