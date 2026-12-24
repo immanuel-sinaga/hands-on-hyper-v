@@ -176,7 +176,17 @@ function Wait-VMReady {
 
 function Invoke-VM {
     param([string]$VMName, [pscredential]$Cred, [scriptblock]$ScriptBlock, [object[]]$ArgumentList = @())
-    Invoke-Command -VMName $VMName -Credential $Cred -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList -ErrorAction Stop
+    # Saat boot pertama, login yang baru saja berhasil bisa ditolak lagi sesaat ("credential is invalid").
+    # Login ditolak = blok belum berjalan, jadi aman diulang (maks. 5 menit).
+    for ($try = 1; ; $try++) {
+        try {
+            return Invoke-Command -VMName $VMName -Credential $Cred -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList -ErrorAction Stop
+        } catch {
+            if ($try -ge 20 -or $_.Exception.Message -notlike '*credential is invalid*') { throw }
+            if ($try -eq 1) { Write-Step "${VMName}: login ditolak sesaat, dicoba lagi..." }
+            Start-Sleep -Seconds 15
+        }
+    }
 }
 
 function New-UnattendXml([string]$ComputerName) {
