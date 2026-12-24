@@ -20,6 +20,7 @@ berulang atau mudah salah dikerjakan script.
 [4. SCVMM 2025](#4-scvmm-2025) ·
 [5. VM-APP-01 & Hyper-V Replica](#5-vm-app-01--hyper-v-replica) ·
 [6. Uji ekstrem](#6-uji-ekstrem) ·
+[Mematikan dan menyalakan lab](#mematikan-dan-menyalakan-lab) ·
 [Menghapus lab](#menghapus-lab) ·
 [Jika ada masalah](#jika-ada-masalah) ·
 [Isi repo](#isi-repo)
@@ -374,6 +375,24 @@ C:\hands-on-hyper-v\scripts\06-chaos-tests\Restore-AfterTests.ps1
 - **Kunci** hasilnya: HV-DRC-01, VM-APP-01 > *Replication > Remove Recovery Points*, atau `Complete-VMFailover VM-APP-01`.
   Setelah ini failover **tidak bisa dibatalkan**, dan VM-APP-01 tinggal di Site B. Cara membalik arahnya ada di
   `Get-Help C:\hands-on-hyper-v\scripts\06-chaos-tests\Restore-AfterTests.ps1 -Full`.
+
+## Mematikan dan menyalakan lab
+
+Untuk jeda antar hari. Urutannya penting: disk cluster ada di DC-01, jadi DC-01 mati paling akhir dan menyala lebih dulu.
+Lewati VM atau cluster yang belum dibuat.
+
+**Mematikan**
+
+1. HV-NODE-01, *Failover Cluster Manager*: klik kanan `CLU-SITEA` > *More Actions > Shut Down Cluster*.
+2. Hyper-V Manager laptop, *Shut Down* (bukan *Save* atau *Turn Off*): HV-NODE-01, HV-NODE-02, HV-DRC-01, SCVMM-01.
+3. Setelah semuanya mati: DC-01 dan DC-02, lalu RTR-01. Baru matikan laptop.
+
+**Menyalakan**
+
+1. RTR-01, lalu DC-01 dan DC-02. Tunggu sampai keduanya bisa login.
+2. HV-NODE-01, HV-NODE-02, HV-DRC-01, lalu SCVMM-01.
+3. HV-NODE-01, *Failover Cluster Manager*: kedua node *Up*, kedua disk *Online*, dan VM-APP-01 *Running*. Belum? Pilih
+   *More Actions > Start Cluster*, atau klik kanan VM-APP-01 > *Start*.
 
 ## Menghapus lab
 

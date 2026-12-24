@@ -591,7 +591,9 @@ foreach ($vm in $vms) {
     # New-VM selalu membuat satu adapter jaringan; dihapus karena adapter bernama ditambahkan di bawah.
     Get-VMNetworkAdapter -VMName $name | Remove-VMNetworkAdapter
     Set-VMProcessor -VMName $name -Count $vm.Cpu
-    Set-VM -VMName $name -AutomaticCheckpointsEnabled $false
+    # Laptop dimatikan: VM ikut di-shut down, bukan disimpan (saved state tidak dianjurkan untuk domain controller).
+    # Laptop menyala lagi: VM tidak menyala sendiri, karena urutannya penting (lihat README).
+    Set-VM -Name $name -AutomaticCheckpointsEnabled $false -AutomaticStopAction ShutDown -AutomaticStartAction Nothing
 
     if ($vm.RamMode -eq 'Static') {
         Set-VMMemory -VMName $name -DynamicMemoryEnabled $false
