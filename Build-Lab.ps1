@@ -10,6 +10,15 @@
       - berhenti di tengah: melanjutkan dari fase terakhir;
       - lab sudah jadi    : menyalakan semua VM dan memulihkan lab (juga setelah Uji 3 dan Uji 4).
 
+    Laptop: RAM 32 GB, CPU 8 thread dengan virtualisasi aktif di BIOS, SSD 80 GB kosong, Windows 11 Pro + Hyper-V.
+
+    Enam unduhan, di folder yang sama dengan file ini (tanpa SCVMM: cukup dua yang pertama):
+      Windows Server 2025 (ISO)     https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025
+      Alpine Virtual 3.23.4 (ISO)   https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso
+      SQL Server 2022 (ISO)         https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022
+      SCVMM 2025 (.zip)             https://www.microsoft.com/en-us/evalcenter/download-system-center-2025
+      ADK + WinPE 10.1.26100 (exe)  https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install
+
     Fase:
       1  Golden Image dari ISO Windows, dua virtual switch, tujuh VM
       2  Router RTR-01 (Alpine)
@@ -1851,7 +1860,7 @@ Write-Step "folder unduhan: $MediaPath"
 
 $AlpineIso = Find-AlpineIso $MediaPath
 if ($AlpineIso) { Write-Step "Alpine : $(Split-Path $AlpineIso -Leaf)" }
-elseif ($Phase -le 11) { Add-Problem "ISO Alpine di $MediaPath" 'tidak ada' 'alpine-virt-<versi>-x86_64.iso' 'unduh Alpine Linux Virtual x86_64 (lihat README) ke folder ini, jangan ganti namanya' }
+elseif ($Phase -le 11) { Add-Problem "ISO Alpine di $MediaPath" 'tidak ada' 'alpine-virt-<versi>-x86_64.iso' 'unduh ke folder ini, jangan ganti namanya: https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso' }
 
 $needGolden = $Phase -le 1 -and -not (Test-Path $GoldenVhdPath -PathType Leaf)
 
@@ -1865,7 +1874,7 @@ if ($needGolden) {
     if ($WindowsIso) { Write-Step "Windows: $(Split-Path $WindowsIso -Leaf)" }
     else {
         Add-Problem 'ISO Windows Server 2025' $(if ($rejected) { $rejected -join '; ' } else { 'tidak ada' }) `
-            'ISO Windows Server 2025 Evaluation (berisi Standard Desktop Experience)' 'unduh ISO English dari Evaluation Center (lihat README) ke folder ini'
+            'ISO Windows Server 2025 Evaluation (berisi Standard Desktop Experience)' 'unduh ISO English ke folder ini: https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025'
     }
 }
 
@@ -2018,7 +2027,7 @@ if ($needMedia) {
     # --- ISO SQL Server 2022
     $sqlIsos = @(Get-ChildItem -Path $MediaPath -Filter 'SQLServer2022*.iso' -File)
     if (-not $sqlIsos) {
-        Add-Problem 'ISO SQL Server 2022' 'tidak ada' 'SQLServer2022*.iso' 'Evaluation Center > SQL Server 2022 > Download Media > ISO, simpan ke folder ini'
+        Add-Problem 'ISO SQL Server 2022' 'tidak ada' 'SQLServer2022*.iso' 'jalankan installer dari https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022, pilih Download Media > ISO, simpan ke folder ini'
     } else {
         $why = Test-SqlIso $sqlIsos[0].FullName
         if ($why) { Add-Problem "ISO SQL Server 2022 ($($sqlIsos[0].Name))" $why 'ISO SQL Server 2022 Evaluation' 'unduh ulang ISO (Download Media > ISO)' }
@@ -2033,12 +2042,12 @@ if ($needMedia) {
     foreach ($l in $layouts) {
         $leaf = Split-Path $l.Exe -Leaf
         if (-not (Test-Path $l.Exe -PathType Leaf)) {
-            Add-Problem $l.Name 'tidak ada' $leaf "unduh $($l.Name) 10.1.26100.x (lihat README) ke folder ini"; continue
+            Add-Problem $l.Name 'tidak ada' $leaf "unduh $($l.Name) 10.1.26100.x ke folder ini: https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install"; continue
         }
         $v = (Get-Item $l.Exe).VersionInfo.ProductVersion
         # Hanya ADK 10.1.26100.x yang mendukung Windows Server 2025; 10.1.28000.x tidak.
         if (([version]($v -replace '[^0-9.].*$', '')).Build -ne 26100) {
-            Add-Problem "$($l.Name) ($leaf)" "versi $v" '10.1.26100.x' "unduh $($l.Name) 10.1.26100.x (bukan 10.1.28000); ADK dan WinPE harus versi yang sama"; continue
+            Add-Problem "$($l.Name) ($leaf)" "versi $v" '10.1.26100.x' "unduh $($l.Name) 10.1.26100.x (bukan 10.1.28000), ADK dan WinPE harus versi yang sama: https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install"; continue
         }
         $dir = $l.Dir
         $ours = (Test-Path "$dir\.layout-started") -or (Test-Path "$dir\.layout-ok")
@@ -2054,7 +2063,7 @@ if ($needMedia) {
     $vmmZip = @(Get-ChildItem -Path $MediaPath -Filter 'SCVMM*.zip' -File)[0]
     $VmmDir = if ($vmmZip) { Join-Path $MediaPath $vmmZip.BaseName } else { $null }
     if (-not $vmmZip) {
-        Add-Problem 'SCVMM 2025' 'tidak ada' 'SCVMM*.zip' 'unduh System Center 2025 Virtual Machine Manager Evaluation (lihat README) ke folder ini'
+        Add-Problem 'SCVMM 2025' 'tidak ada' 'SCVMM*.zip' 'unduh System Center 2025 Virtual Machine Manager (.zip) ke folder ini: https://www.microsoft.com/en-us/evalcenter/download-system-center-2025'
     } elseif ((Test-Path "$VmmDir\.extract-started") -or -not (Find-VmmSetupDir $VmmDir)) {
         $ours = Test-Path "$VmmDir\.extract-started"
         if ((Test-Path $VmmDir) -and -not $ours -and (Get-ChildItem $VmmDir -Force)) {

@@ -1,70 +1,127 @@
 # Hands-on Hyper-V
 
-Lab dari video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi Data Center?": dua situs, tujuh VM, Failover Cluster, SCVMM,
-dan Hyper-V Replica di satu laptop. Semuanya dibangun oleh satu file, `Build-Lab.ps1`.
+Panduan membangun lab dari video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi Data Center?": dua situs, tujuh VM, Failover
+Cluster, SCVMM, dan Hyper-V Replica di satu laptop. Semuanya dikerjakan satu script, `Build-Lab.ps1`.
 
-> **Hanya untuk belajar.** Jangan pakai konfigurasi ini di produksi, dan jangan pakai password asli.
+> **Hanya untuk belajar.** Jangan pakai konfigurasi ini di produksi, dan pakai password khusus lab.
 
 ## 1. Siapkan laptop
 
-- RAM 32 GB, CPU minimal 8 thread, virtualisasi (VT-x atau AMD-V) aktif di BIOS.
-- 80 GB kosong di SSD, di luar unduhan.
-- Windows 11 Pro ke atas dengan Hyper-V: *Turn Windows features on or off* > centang **Hyper-V** > restart.
+- **RAM 32 GB.** VM memakai sampai sekitar 21 GB, sisanya untuk Windows.
+- **NVMe SSD dengan 80 GB kosong**, di luar unduhan.
+- **CPU minimal 8 thread**, dengan virtualisasi (VT-x atau AMD-V) aktif di BIOS.
+- **Minimal Windows 11 Pro dengan Hyper-V aktif:** *Turn Windows features on or off* > centang **Hyper-V** > restart.
+- **Internet dan listrik** tersambung selama lab dibangun. Setelah jadi, lab berjalan tanpa internet.
 
-## 2. Unduh enam file ke `C:\ISO`
+## 2. Unduh enam file
 
-Buat folder `C:\ISO`, lalu simpan semuanya di sana. Jangan ganti nama filenya.
+Buat folder `C:\ISO` dan simpan semuanya di sana. Jangan ganti nama filenya.
 
 | Unduhan | Yang diambil |
 |---|---|
 | [Windows Server 2025 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025) | ISO, English |
-| [Alpine Linux Virtual 3.23.4](https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso) | ISO |
-| [SQL Server 2022 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022) | Jalankan yang terunduh, pilih *Download Media* > ISO |
-| [System Center 2025 Virtual Machine Manager](https://www.microsoft.com/en-us/evalcenter/download-system-center-2025) | File `.zip`, tidak perlu diekstrak |
+| [Alpine Linux Virtual 3.23.4](https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso) | ISO, x86_64 |
+| [SQL Server 2022 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022) | Jalankan installernya, pilih *Download Media* > ISO |
+| [System Center 2025 Virtual Machine Manager](https://www.microsoft.com/en-us/evalcenter/download-system-center-2025) | `.zip`, tidak perlu diekstrak |
 | [Windows ADK 10.1.26100.x](https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install) | `adksetup.exe`, bukan versi 10.1.28000 |
 | [WinPE add-on 10.1.26100.x](https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install) | `adkwinpesetup.exe`, dari halaman yang sama |
 
-Tidak perlu SCVMM? Cukup dua file pertama.
+Tidak perlu SCVMM? Cukup dua file pertama, lalu ketik `y` saat script bertanya.
 
-## 3. Jalankan
+## 3. Kenali foldernya
 
-Klik kanan Start > **Terminal (Admin)** atau **PowerShell (Admin)**, lalu tempel dua baris ini:
+| Folder | Isi |
+|---|---|
+| `C:\ISO` | Keenam unduhan dan `Build-Lab.ps1`. Sisakan 6 GB kosong lagi untuk hasil ekstrak dan unduhan script. Jangan dipindah sampai lab selesai dibangun. |
+| `C:\HyperV-Lab` | Semua VM dan disknya. Dibuat oleh script. |
+
+Boleh di tempat lain: ganti `C:\ISO` di perintah bawah, dan tambahkan `-LabPath D:\HyperV-Lab` saat pertama kali
+menjalankan script.
+
+## 4. Jalankan script
+
+Klik kanan Start > **Terminal (Admin)**, lalu tempel dua baris ini:
 
 ```powershell
 irm https://raw.githubusercontent.com/immanuel-sinaga/hands-on-hyper-v/main/Build-Lab.ps1 -OutFile C:\ISO\Build-Lab.ps1
 powershell -ExecutionPolicy Bypass -File C:\ISO\Build-Lab.ps1
 ```
 
-Baris pertama mengunduh script, baris kedua menjalankannya. Script memeriksa laptop dan unduhan, meminta Anda membuat
-password lab, lalu membangun semuanya sendiri. Biarkan jendelanya terbuka, laptop tercolok ke listrik, dan internet
-menyala sampai muncul **Lab selesai**.
+Baris pertama mengunduh script, baris kedua menjalankannya. Repo ini tidak perlu di-clone.
 
-**Berhenti di tengah, atau laptop restart?** Jalankan lagi baris kedua. Script melanjutkan dari fase terakhir. Jika ada
-yang harus diperbaiki, caranya ditampilkan di layar.
+1. **Script memeriksa laptop dan unduhan.** Ada yang kurang? Script berhenti, dan menampilkan cara memperbaikinya.
+2. **Buat password lab** saat diminta: minimal 8 karakter, berisi 3 dari huruf besar, huruf kecil, angka, dan simbol,
+   tanpa tanda kutip ganda (`"`).
+3. **Tunggu sampai muncul "Lab selesai".** Prosesnya lama; biarkan jendelanya terbuka.
 
-## Setelah lab jadi
+Script mengetik sendiri di konsol RTR-01 dan VM-APP-01. Kalau gagal, script menampilkan tiga baris untuk Anda ketik.
 
-Buka <http://10.10.10.100> di browser laptop: halaman VM-APP-01 harus tampil. Login di semua VM Windows memakai
-`VDC\Administrator` dan password lab.
+**Berhenti di tengah, atau laptop restart?** Jalankan lagi baris kedua. Script melanjutkan dari fase terakhir.
 
-| Untuk | Jalankan di PowerShell (Admin) |
+| Fase | Yang dibangun |
 |---|---|
-| Menyalakan lab, atau memulihkannya setelah uji | `powershell -ExecutionPolicy Bypass -File C:\ISO\Build-Lab.ps1` |
-| Memeriksa Hyper-V Replica | perintah yang sama, ditambah `-Check` |
-| Menjalankan keempat uji otomatis | perintah yang sama, ditambah `-Test 1,2,3,4` |
-| Menghapus lab (**tidak bisa dibatalkan**) | perintah yang sama, ditambah `-Remove` |
+| 1–2 | Image Windows, dua virtual switch, tujuh VM, dan router |
+| 3–4 | Active Directory `vdc.lab` di kedua situs |
+| 5 | Hyper-V dan SET di tiga server, lalu semua server masuk domain |
+| 6–7 | Disk bersama (iSCSI) dan Failover Cluster |
+| 8–10 | SQL Server dan SCVMM |
+| 11 | VM-APP-01 di dalam cluster |
+| 12–13 | Hyper-V Replica, lalu pemeriksaan akhir |
+
+## 5. Pakai labnya
+
+Buka <http://10.10.10.100> di browser laptop: halaman VM-APP-01 harus tampil. Untuk masuk ke server, buka Hyper-V Manager >
+klik dua kali VM-nya, lalu login sebagai `VDC\Administrator` dengan password lab.
+
+| VM | Situs | Tugas | vCPU | RAM | IP |
+|---|---|---|---|---|---|
+| RTR-01 | A dan B | Router antar situs | 1 | 256 MB | 10.10.10.1, 10.20.20.1 |
+| DC-01 | A | Domain, DNS, disk bersama | 2 | 2 GB | 10.10.10.10 |
+| HV-NODE-01 | A | Server Hyper-V, cluster `CLU-SITEA` | 4 | 3 GB | 10.10.10.21 |
+| HV-NODE-02 | A | Server Hyper-V, cluster `CLU-SITEA` | 4 | 3 GB | 10.10.10.22 |
+| DC-02 | B | Domain dan DNS | 1 | 2 GB | 10.20.20.10 |
+| HV-DRC-01 | B | Server Hyper-V cadangan | 4 | 3 GB | 10.20.20.21 |
+| SCVMM-01 | B | Konsol SCVMM | 4 | 4–8 GB | 10.20.20.40 |
+| VM-APP-01 | di dalam cluster | Aplikasi web yang diuji | 1 | 256 MB | 10.10.10.100, di Site B 10.20.20.100 |
+
+**Coba empat ujinya**, berurutan:
+
+| Uji | Caranya | Hasilnya |
+|---|---|---|
+| 1. Kabel putus | DC-01: `ping -t 10.10.10.21`. Laptop: HV-NODE-01 > *Settings* > Uplink-1 > *Not connected*. Kembalikan ke `vSW-SiteA` sesudahnya. | Ping tetap jalan; 0–2 bisa hilang |
+| 2. Live Migration | HV-NODE-01: Failover Cluster Manager > *Roles* > VM-APP-01 > *Move* > *Live Migration* | VM pindah server tanpa mati |
+| 3. Server mati | Laptop: *Turn Off* server tempat VM-APP-01 berjalan | Cluster menunggu 4 menit, lalu VM menyala di server lain |
+| 4. Site A padam | Laptop: RTR-01 > *Settings* > SiteA > *Not connected*, lalu *Turn Off* DC-01 dan kedua HV-NODE. HV-DRC-01: VM-APP-01 > *Replication* > *Failover*, lalu *Start* kalau VM masih mati. | Dari SCVMM-01, <http://10.20.20.100> terbuka |
+
+Setelah Uji 3 dan setelah Uji 4, jalankan `Build-Lab.ps1` lagi untuk memulihkan lab. Jangan pilih *Remove Recovery Points*
+setelah Uji 4: failover jadi tidak bisa dibatalkan.
+
+## Perintah lain
+
+Semuanya memakai baris kedua di langkah 4, dengan tambahan di belakangnya.
+
+| Tambahan | Gunanya |
+|---|---|
+| (tanpa tambahan) | Melanjutkan pembangunan, menyalakan lab, atau memulihkannya setelah uji |
+| `-Check` | Memeriksa Hyper-V Replica, tanpa mengubah lab |
+| `-Test 1,2,3,4` | Menjalankan keempat uji otomatis, lalu memulihkan lab |
+| `-Remove` | Menghapus lab. **Tidak bisa dibatalkan.** Unduhan tidak disentuh. |
 
 ## Mematikan dan menyalakan lab
 
 **Mematikan**
 
-1. Di HV-NODE-01: Failover Cluster Manager > klik kanan **CLU-SITEA** > *More Actions* > *Shut Down Cluster*.
-2. Di Hyper-V Manager laptop, *Shut Down*: HV-NODE-01, HV-NODE-02, HV-DRC-01, SCVMM-01.
+1. HV-NODE-01: Failover Cluster Manager > klik kanan **CLU-SITEA** > *More Actions* > *Shut Down Cluster*.
+2. Hyper-V Manager laptop, *Shut Down*: HV-NODE-01, HV-NODE-02, HV-DRC-01, SCVMM-01.
 3. Setelah semuanya mati: DC-01, DC-02, lalu RTR-01.
 
 **Menyalakan:** jalankan `Build-Lab.ps1` lagi. Semua VM dinyalakan dalam urutan yang benar.
 
-## Memakai drive lain
+## Jika ada masalah
 
-Lab disimpan di `C:\HyperV-Lab`. Untuk drive lain, tambahkan `-LabPath D:\HyperV-Lab` saat pertama kali. Folder unduhan
-juga boleh di mana saja: ganti `C:\ISO` di kedua baris.
+| Gejala | Yang dilakukan |
+|---|---|
+| `[GAGAL]` atau `[BERHENTI]` | Ikuti petunjuk di layar, lalu jalankan baris kedua lagi. |
+| *Sudah ada NAT lain* | Docker atau lab lain memakai NAT, dan Windows hanya mendukung satu. Hapus dengan perintah yang ditampilkan. |
+| *credential is invalid* | VM masih menyiapkan Windows: tunggu. |
+| Lab lambat, atau koneksi antar VM putus | Laptop sempat *Sleep*? Matikan *Sleep*, lalu jalankan baris kedua lagi. |
