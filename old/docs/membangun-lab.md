@@ -1,6 +1,6 @@
 # Membangun lab lengkap
 
-[Kembali ke README](../README.md)
+[Kembali ke README](../../README.md)
 
 Lab dua situs di satu laptop dengan nested virtualization: Site A sebagai data center utama, Site B sebagai
 disaster recovery center. Isinya Active Directory, SET Teaming, shared storage (iSCSI + CSV), Failover Cluster,
@@ -116,7 +116,7 @@ Nama lain yang dipakai: domain `vdc.lab` (NetBIOS `VDC`), cluster `CLU-SITEA` (1
 
 ```powershell
 cd C:\ISO
-C:\hands-on-hyper-v\scripts\00-preparation\Prepare-Media.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\00-preparation\Prepare-Media.ps1
 ```
 
 Script memeriksa keenam unduhan, mengekstrak SCVMM, dan mengunduh installer offline ADK dan WinPE. Lanjut jika muncul
@@ -126,7 +126,7 @@ Script memeriksa keenam unduhan, mengekstrak SCVMM, dan mengunduh installer offl
 
 ```powershell
 cd C:\ISO
-C:\hands-on-hyper-v\scripts\01-base-infrastructure\Build-BaseInfra.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\01-base-infrastructure\Build-BaseInfra.ps1
 ```
 
 Pilihan: `-LabPath D:\HyperV-Lab` untuk drive lain, dan `-SCVMMMaxRam 16GB` untuk laptop 64 GB.
@@ -140,7 +140,7 @@ Satu bagian dikerjakan manual saat script memintanya:
 Selesai jika keenam VM Windows LULUS.
 
 Ingin mencoba membuat VM, nested virtualization, dan SET dengan tangan lebih dulu? Lihat
-[demo di README](../README.md#demo-hyper-v-dengan-satu-vm).
+[demo di README](../../README.md#demo-hyper-v-dengan-satu-vm).
 
 ## 2. Active Directory
 
@@ -172,7 +172,7 @@ Ingin mencoba membuat VM, nested virtualization, dan SET dengan tangan lebih dul
 **Server lain**: script memeriksa semua langkah di atas, lalu menggabungkan empat server lain ke domain.
 
 ```powershell
-C:\hands-on-hyper-v\scripts\02-active-directory\Join-Domain.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\02-active-directory\Join-Domain.ps1
 ```
 
 ## 3. Failover Cluster
@@ -190,7 +190,7 @@ C:\hands-on-hyper-v\scripts\02-active-directory\Join-Domain.ps1
 > Jalankan script ini **sebelum** menghubungkan node ke disk iSCSI.
 
 ```powershell
-C:\hands-on-hyper-v\scripts\03-failover-cluster\Prepare-ClusterNodes.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\03-failover-cluster\Prepare-ClusterNodes.ps1
 ```
 
 Lab ini hanya punya satu jalur per node, jadi MPIO belum dipakai untuk redundansi. MPIO dipasang karena SCVMM
@@ -221,7 +221,7 @@ Untuk disk 1 GB dan 40 GB: *Online* > *Initialize* (GPT) > *New Simple Volume*, 
 
 ```powershell
 cd C:\ISO
-C:\hands-on-hyper-v\scripts\04-scvmm\Prepare-SCVMM.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\04-scvmm\Prepare-SCVMM.ps1
 ```
 
 Script membuat dua akun, memberi izin di host Hyper-V, lalu memasang ADK, WinPE, dan SQL Server di SCVMM-01.
@@ -268,7 +268,7 @@ lab ini.
 
 ```powershell
 cd C:\ISO
-C:\hands-on-hyper-v\scripts\05-vm-app-replica\Prepare-VMApp.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\05-vm-app-replica\Prepare-VMApp.ps1
 ```
 
 Biarkan jendelanya terbuka. Saat script menunggu, kerjakan ini di HV-NODE-01:
@@ -324,7 +324,7 @@ Uji kedua gagal karena nama tidak ditemukan? DNS Site B belum menerima nama brok
 **Periksa hasilnya**
 
 ```powershell
-C:\hands-on-hyper-v\scripts\05-vm-app-replica\Test-Replica.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\05-vm-app-replica\Test-Replica.ps1
 ```
 
 Semua baris harus LULUS sebelum Uji 4.
@@ -343,7 +343,7 @@ Kerjakan berurutan: Uji 2 memindahkan VM-APP-01 ke node yang dimatikan di Uji 3.
 **Antara Uji 3 dan Uji 4**, pulihkan lab dulu. Tanpa ini, Uji 4 bisa gagal atau memakai data lama.
 
 ```powershell
-C:\hands-on-hyper-v\scripts\06-chaos-tests\Restore-AfterTests.ps1
+C:\hands-on-hyper-v\old\scripts-43-menit\06-chaos-tests\Restore-AfterTests.ps1
 ```
 
 **Setelah Uji 4** ada dua pilihan:
@@ -351,7 +351,7 @@ C:\hands-on-hyper-v\scripts\06-chaos-tests\Restore-AfterTests.ps1
 - **Batalkan** dan kembali ke Site A: jalankan `Restore-AfterTests.ps1` lagi. Perubahan yang terjadi di Site B ikut hilang.
 - **Kunci** hasilnya: HV-DRC-01, VM-APP-01 > *Replication > Remove Recovery Points*, atau `Complete-VMFailover VM-APP-01`.
   Setelah ini failover **tidak bisa dibatalkan**, dan VM-APP-01 tinggal di Site B. Cara membalik arahnya ada di
-  `Get-Help C:\hands-on-hyper-v\scripts\06-chaos-tests\Restore-AfterTests.ps1 -Full`.
+  `Get-Help C:\hands-on-hyper-v\old\scripts-43-menit\06-chaos-tests\Restore-AfterTests.ps1 -Full`.
 
 ## Mematikan dan menyalakan lab
 
@@ -374,7 +374,7 @@ Lewati VM atau cluster yang belum dibuat.
 ## Menghapus lab
 
 ```powershell
-C:\hands-on-hyper-v\scripts\99-aux\Remove-Lab.ps1
+C:\hands-on-hyper-v\scripts\Remove-Lab.ps1
 ```
 
 Menghapus semua VM lab, kedua virtual switch, dan folder lab. **Tidak bisa dibatalkan.** Memakai folder lab lain?

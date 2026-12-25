@@ -16,12 +16,10 @@
     .\SQL-MaxMemory.ps1 -MaxMB 4096  # laptop 64 GB
 
 .NOTES
-    Video       : Scene 6.1 (SCVMM), satu kalimat
     Jalankan di : SCVMM-01, setelah SQL Server 2022 terinstal (instance default MSSQLSERVER)
     Sebelumnya  : instalasi SQL Server 2022
-    Sesudahnya  : instalasi SCVMM 2025 (lihat catatan di header old/scripts/06-scvmm/01-Hosts-Prepare-For-VMM.ps1)
+    Sesudahnya  : instalasi SCVMM 2025
     Dipakai oleh: Build-Lab.ps1 (disalin ke disk media sebagai 01-SQL-MaxMemory.ps1 dan dijalankan di SCVMM-01).
-    Kembaran   : di jalur tutorial ini satu baris perintah sqlcmd (header old/scripts/06-scvmm/01-Hosts-Prepare-For-VMM.ps1).
 #>
 param(
     [ValidateSet(2048, 4096)] [int]$MaxMB = 2048,

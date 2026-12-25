@@ -25,7 +25,7 @@
          - RTR-01 (Alpine): disk kosong 4 GB + ISO Alpine, Secure Boot mati.
          - HV-NODE-01/02, HV-DRC-01: RAM static, nested virtualization, MAC spoofing,
            2 NIC bernama Uplink-1 dan Uplink-2 (device naming aktif).
-         - VM-APP-01 TIDAK dibuat di sini: ia VM nested di dalam cluster (old/scripts/05-cluster).
+         - VM-APP-01 TIDAK dibuat di sini: ia VM nested di dalam cluster (Build-Lab.ps1 fase 11).
 
     Sudah ada dan sesuai = dilewati, jadi skrip aman dijalankan ulang.
 
@@ -36,33 +36,31 @@
       - RAM static: Hyper-V tidak bisa mengubah ukuran RAM VM yang menjalankan nested virtualization.
       - Device naming: nama Uplink-1/Uplink-2 terbaca dari dalam VM (dipakai skrip SET).
 
-    VM contoh di video (Demo-Windows, Demo-Alpine, vSW-Demo) tidak pernah disentuh skrip ini.
+    VM contoh di video (Demo-Windows, vSW-Demo) tidak pernah disentuh skrip ini.
     Hapus sendiri di Hyper-V Manager, termasuk file .vhdx-nya (Delete di Hyper-V Manager tidak
     menghapus disk).
 
 .EXAMPLE
     # PowerShell sebagai Administrator
     cd C:\ISO                                       # folder media
-    & 'C:\hands-on-hyper-v\old\scripts\00-laptop\00-Setup-Lab.ps1'
+    & 'C:\hands-on-hyper-v\scripts\Setup-LabHost.ps1'
 
 .EXAMPLE
     # Laptop 64 GB: SCVMM-01 boleh memakai hingga 16 GB; VM disimpan di drive lain
-    & '...\00-Setup-Lab.ps1' -SCVMMMaxRam 16GB -LabPath D:\HyperV-Lab
+    & '...\Setup-LabHost.ps1' -SCVMMMaxRam 16GB -LabPath D:\HyperV-Lab
 
 .EXAMPLE
     # Memakai Golden Image buatan sendiri (VM referensi 40 GB + sysprep /generalize /oobe /shutdown)
-    & '...\00-Setup-Lab.ps1' -GoldenVhdPath D:\Golden\WS2025-sysprep.vhdx
+    & '...\Setup-LabHost.ps1' -GoldenVhdPath D:\Golden\WS2025-sysprep.vhdx
 
 .NOTES
-    Video       : Scene 2.1 (Laptop & VM)
+    Dipanggil   : Build-Lab.ps1 fase 1. Tidak perlu dijalankan sendiri.
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media
-    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (docs/membangun-lab.md bagian Kebutuhan)
-    Sesudahnya  : nyalakan RTR-01, instal Alpine (setup-alpine), lalu old/scripts/01-router/rtr-01-setup.sh.
-                  VM Windows: saat pertama kali menyala, OOBE meminta password Administrator.
+    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (README, bagian Lab data center)
+    Sesudahnya  : Build-Lab.ps1 melanjutkan ke fase 2 (RTR-01).
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; yang sudah ada dan sesuai dilewati.
                   VM yang baru dibuat sebagian: hapus VM itu di Hyper-V Manager, lalu jalankan lagi.
     Jangan pindahkan ISO Alpine selama lab dipakai: RTR-01 memakainya dari lokasi aslinya.
-    SALINAN dari old/scripts/00-laptop/00-Setup-Lab.ps1, dipanggil oleh Build-Lab.ps1 fase 1. Samakan jika salah satu berubah.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path,   # folder media; default: folder saat ini (cd)
@@ -177,7 +175,7 @@ if ($AlpineIsoPath) {
     $AlpineIsoPath = Find-AlpineIso $MediaPath
     if (-not $AlpineIsoPath) {
         Add-Problem "ISO Alpine di $MediaPath" 'tidak ada' 'alpine-virt-<versi>-x86_64.iso' `
-            'unduh Alpine "Virtual" x86_64 (lihat docs/membangun-lab.md) ke folder media, jangan ganti namanya'
+            'unduh Alpine "Virtual" x86_64 (lihat README) ke folder media, jangan ganti namanya'
     }
 }
 if ($AlpineIsoPath -and (Test-Path $AlpineIsoPath -PathType Leaf)) { Write-Step "Alpine : $AlpineIsoPath" }
@@ -189,7 +187,7 @@ if ($needGolden) {
             Add-Problem 'ISO Windows (-WindowsIsoPath)' $WindowsIsoPath 'file ISO yang ada' 'periksa path dan nama file'
         } else {
             $why = Test-WindowsIso $WindowsIsoPath
-            if ($why) { Add-Problem 'ISO Windows (-WindowsIsoPath)' (Split-Path $WindowsIsoPath -Leaf) 'ISO Windows Server 2025 Evaluation' "file ini $why; unduh ulang ISO dari Evaluation Center (lihat docs/membangun-lab.md)" }
+            if ($why) { Add-Problem 'ISO Windows (-WindowsIsoPath)' (Split-Path $WindowsIsoPath -Leaf) 'ISO Windows Server 2025 Evaluation' "file ini $why; unduh ulang ISO dari Evaluation Center (lihat README)" }
         }
     } elseif (Test-Path $MediaPath -PathType Container) {
         # ISO lain di folder media (Alpine & SQL Server dilewati) diperiksa satu per satu.
@@ -204,7 +202,7 @@ if ($needGolden) {
         if (-not $WindowsIsoPath) {
             $found = if ($rejected) { $rejected -join '; ' } else { 'tidak ada ISO Windows' }
             Add-Problem "ISO Windows Server 2025 di $MediaPath" $found 'ISO Windows Server 2025 Evaluation (berisi Standard Desktop Experience)' `
-                'unduh ISO dari Evaluation Center (lihat docs/membangun-lab.md) ke folder media, atau beri -WindowsIsoPath <file>'
+                'unduh ISO dari Evaluation Center (lihat README) ke folder media, atau beri -WindowsIsoPath <file>'
         }
     }
     if ($WindowsIsoPath -and -not ($Problems | Where-Object { $_ -like '*ISO Windows*' })) { Write-Step "Windows: $WindowsIsoPath" }
@@ -427,7 +425,9 @@ foreach ($vm in $vms) {
     # New-VM selalu membuat satu adapter jaringan; dihapus karena adapter bernama ditambahkan di bawah.
     Get-VMNetworkAdapter -VMName $name | Remove-VMNetworkAdapter
     Set-VMProcessor -VMName $name -Count $vm.Cpu
-    Set-VM -VMName $name -AutomaticCheckpointsEnabled $false
+    # Laptop dimatikan: VM ikut shut down, bukan disimpan. Laptop menyala lagi: VM tidak menyala sendiri,
+    # karena urutannya penting (lihat README).
+    Set-VM -Name $name -AutomaticCheckpointsEnabled $false -AutomaticStopAction ShutDown -AutomaticStartAction Nothing
 
     if ($vm.RamMode -eq 'Static') {
         Set-VMMemory -VMName $name -DynamicMemoryEnabled $false
@@ -469,8 +469,6 @@ Write-Host ''
 Get-VM -Name $vms.Name | Format-Table Name, State, ProcessorCount,
     @{n='RAM (MB)'; e={ $_.MemoryStartup / 1MB }}, DynamicMemoryEnabled,
     @{n='Nested'; e={ (Get-VMProcessor -VMName $_.Name).ExposeVirtualizationExtensions }}
-Write-Host 'Selesai. Selanjutnya: nyalakan RTR-01, instal Alpine (setup-alpine), lalu old/scripts/01-router/rtr-01-setup.sh.' -ForegroundColor Yellow
-Write-Host 'VM Windows: saat pertama kali menyala, OOBE meminta password Administrator.' -ForegroundColor Yellow
 if ($AlpineIsoPath) {
     Write-Host "Jangan pindahkan $(Split-Path $AlpineIsoPath -Leaf) selama lab dipakai (RTR-01 memakainya dari $(Split-Path $AlpineIsoPath))." -ForegroundColor Yellow
 }

@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    Uji cepat: membangun seluruh lab dari laptop (L0) secara otomatis lewat PowerShell Direct.
+    Membangun seluruh lab dari laptop (L0) secara otomatis lewat PowerShell Direct.
 
 .DESCRIPTION
     Satu skrip, dijalankan di laptop. Semua VM Windows dikonfigurasi lewat PowerShell Direct
@@ -51,11 +51,9 @@
     ke folder yang sama dengan installernya (ADK-offline, WinPE-offline, <nama zip>), kecuali -CachePath diisi.
     Yang sudah ada dan lengkap dipakai lagi, tidak diunduh/diekstrak ulang.
 
-    ALAT UJI, BUKAN JALUR TUTORIAL. docs/membangun-lab.md membangun lab tahap demi tahap dengan skrip di
-    scripts/00-preparation ... 06-chaos-tests; versi lamanya di old/scripts. Folder ini berdiri sendiri: tidak memanggil skrip tutorial; logika yang
-    sama disalin (Setup-LabHost.ps1, SQL-MaxMemory.ps1, vm-app-01-setup.sh, hv_set_ifconfig, rtr-01-install.sh)
-    dan setiap salinan menyebut kembarannya. Jika salah satu berubah, samakan yang lain secara manual.
-    Bedanya dengan jalur tutorial:
+    Hanya memakai file di folder ini: Setup-LabHost.ps1, SQL-MaxMemory.ps1, rtr-01-install.sh, vm-app-01-install.sh,
+    vm-app-01-setup.sh, dan hv_set_ifconfig. Jangan dipisah.
+    Yang perlu diketahui:
       - SCVMM ditambahkan SEBELUM VM-APP-01 dibuat (cara paling aman menurut Microsoft; lihat MPIO di atas).
       - Laptop diberi IP 10.10.10.254 dan NAT sementara agar VM-APP-01 bisa mengunduh paket; dihapus di fase 13.
       - RTR-01 diinstal ke disk tanpa tanya-jawab (rtr-01-install.sh) dan diberi rute default ke laptop selama build.
@@ -82,6 +80,8 @@
 
     Alat lain di folder ini:
       Remove-Lab.ps1      menghapus seluruh lab (konfirmasi HAPUS; -KeepGolden menyimpan Golden Image)
+      Test-Replica.ps1    memeriksa Hyper-V Replica dan IP failover
+      Restore-AfterTests.ps1  memulihkan lab setelah Uji 3 atau Uji 4
       Run-ChaosTests.ps1  gladi Uji 1-4 otomatis dengan LULUS/GAGAL; Uji 4 dibatalkan dan Site A dipulihkan
                           kecuali -Commit
 #>
@@ -492,7 +492,7 @@ function Confirm-HostNetwork {
 # ================================================================= FASE 1
 if ($StartPhase -le 1) {
     Write-Phase 1 'Golden Image, switch, VM'
-    # Setup-LabHost.ps1 = salinan 00-laptop\00-Setup-Lab.ps1 (Golden Image dari ISO, switch, VM).
+    # Setup-LabHost.ps1: Golden Image dari ISO, switch, VM.
     & "$PSScriptRoot\Setup-LabHost.ps1" -WindowsIsoPath $WindowsIsoPath -AlpineIsoPath $AlpineIsoPath `
         -LabPath $LabPath -GoldenVhdPath $GoldenVhd
 
@@ -1228,5 +1228,5 @@ $webOk = try { (Invoke-WebRequest 'http://10.10.10.100' -UseBasicParsing -Timeou
             Write-Host ("  {0}: {1}" -f $(if ($ok) { 'LULUS' } else { 'GAGAL' }), $c[1]) -ForegroundColor $(if ($ok) { 'Green' } else { 'Red' })
         }
     }
-    Write-Host "`nLab selesai. Uji chaos: manual seperti di video, atau Run-ChaosTests.ps1 di folder ini (gladi otomatis)." -ForegroundColor Green
+    Write-Host "`nLab selesai. Selanjutnya Test-Replica.ps1, lalu keempat uji: lihat README, atau Run-ChaosTests.ps1 (gladi otomatis)." -ForegroundColor Green
 }

@@ -12,7 +12,7 @@
 # Langkah kecil yang mudah terlewat: Hyper-V mengirim IP failover ke dalam VM lewat KVP, tetapi Alpine
 # tidak punya penerimanya. hv_kvp_daemon memanggil skrip bernama hv_set_ifconfig dari folder yang
 # ditanam saat build; skrip ini mencari folder itu di dalam binary dan memasang hv_set_ifconfig di sana.
-# WAJIB diuji sebelum merekam: old/scripts/07-replica (Test Failover) harus melaporkan IP 10.20.20.100.
+# WAJIB diuji sebelum Uji 4: Test-Replica.ps1 (Test Failover) harus melaporkan IP 10.20.20.100.
 #
 # Cara kerja:
 #   0. PEMERIKSAAN dulu: root, Alpine terinstal ke disk, eth0 ada, hv_set_ifconfig ada di folder yang
@@ -21,16 +21,13 @@
 #   1. Jaringan dan hostname (hanya yang belum sesuai).
 #   2. Paket (hanya jika belum terpasang; butuh internet sementara lewat RTR-01).
 #   3. hv_set_ifconfig, halaman web, layanan saat boot.
-#   Aman dijalankan ulang: yang sudah sesuai dilewati. Tidak ada pertanyaan interaktif (skrip ini juga
-#   salinan ini dijalankan otomatis saat boot pertama oleh vm-app-01-install.sh).
+#   Aman dijalankan ulang: yang sudah sesuai dilewati. Tidak ada pertanyaan interaktif (skrip ini
+#   dijalankan otomatis saat boot pertama oleh vm-app-01-install.sh).
 #
-# Video       : Scene 5.3 (VM-APP-01), dengan skrip
 # Jalankan di : VM-APP-01 sebagai root, setelah setup-alpine (disk sda mode sys) dan reboot
-# Sebelumnya  : 05-cluster/02-New-AppVM.ps1; di RTR-01: sh rtr-01-temp-internet.sh on
-# Sesudahnya  : di RTR-01: sh rtr-01-temp-internet.sh off; lepas ISO dari VM-APP-01;
-#               uji dari DC-01: http://10.10.10.100
+# Sebelumnya  : vm-app-01-install.sh
+# Sesudahnya  : uji dari DC-01: http://10.10.10.100
 # Pemulihan   : salinan lama ada di /etc/network/interfaces.sebelum-vm-app-01-setup (jika file ditulis ulang)
-# Salinan     : SALINAN dari old/scripts/05-cluster/vm-app-01-setup.sh untuk Build-Lab.ps1. Samakan jika salah satu berubah.
 # ============================================================================================
 set -u
 
@@ -166,7 +163,7 @@ else
     if ! ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1; then
         echo "nameserver $APP_DNS" > /etc/resolv.conf
         problem "Internet sementara" "tidak ada (ping 1.1.1.1 gagal)" "aktif lewat RTR-01" \
-            "di RTR-01: sh rtr-01-temp-internet.sh on (NIC Temp-Internet harus ada di laptop), lalu jalankan skrip ini lagi"
+            "internet lewat RTR-01 dan NAT laptop (Build-Lab.ps1 fase 2) harus jalan, lalu jalankan skrip ini lagi"
         stop_if_problems "Jaringan dan hostname sudah diatur; paket belum dipasang."
     fi
     # hvtools ada di repo main; init script-nya di hvtools-openrc. busybox-extras (httpd) di community.
@@ -245,4 +242,3 @@ rc-service hv_kvp_daemon start >/dev/null 2>&1 || true
 
 echo
 echo "VM-APP-01 siap. Buka http://$APP_IP dari VM lain di lab (mis. browser di DC-01)."
-echo "Jangan lupa: di RTR-01 sh rtr-01-temp-internet.sh off, dan lepas ISO dari VM-APP-01."
