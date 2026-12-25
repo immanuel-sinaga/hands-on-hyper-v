@@ -1,52 +1,132 @@
 # Hands-on Hyper-V
 
-Script untuk membangun lab di video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi Data Center?". Hanya untuk belajar.
+Script untuk membangun lab di video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi Data Center?": dua situs, tujuh VM,
+Failover Cluster, SCVMM, dan Hyper-V Replica di satu laptop. Semuanya dibangun oleh satu script, `Build-Lab.ps1`.
 
-## Yang dibutuhkan
+> **Hanya untuk belajar.** Jangan pakai konfigurasi ini di produksi, dan pakai password khusus lab.
 
-- Laptop RAM 32 GB, CPU 8 thread, SSD kosong 80 GB setelah semua unduhan, minimal Windows 11 Pro dengan Hyper-V aktif, dan internet.
-- Belum ada NAT lain di Windows (misalnya dari Docker). Jika ada, script berhenti dan memberi tahu.
-- Enam unduhan ini di satu folder, misalnya `C:\ISO`:
-  - [Windows Server 2025 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025) (ISO)
-  - [SQL Server 2022 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022) (jalankan installernya, *Download Media* > ISO)
-  - [SCVMM 2025](https://www.microsoft.com/en-us/evalcenter/download-system-center-2025) (`.zip`)
-  - [Windows ADK dan WinPE add-on 10.1.26100.x](https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install) (dua installer, bukan versi 10.1.28000)
-  - [Alpine Linux Virtual 3.23.4](https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso) (ISO)
+## 1. Siapkan laptop
 
-## Membangun lab
+- RAM 32 GB.
+- SSD dengan 80 GB kosong, setelah semua unduhan selesai.
+- CPU minimal 8 thread, dengan virtualisasi (VT-x atau AMD-V) aktif di BIOS.
+- Minimal Windows 11 Pro dengan Hyper-V aktif: *Turn Windows features on or off* > centang **Hyper-V** > restart.
+- Internet selama script berjalan.
+- Belum ada NAT lain di Windows, misalnya dari Docker atau lab lain. Cek di PowerShell Administrator dengan `Get-NetNat`:
+  tidak ada hasil berarti aman.
 
-Unduh repo ini (*Code > Download ZIP*) dan ekstrak. Lalu, di PowerShell sebagai Administrator, sesuaikan folder dan nama
-file dengan milik Anda:
+## 2. Unduh enam file
+
+Simpan semuanya di satu folder.
+
+| Unduhan | File | Dipakai di opsi |
+|---|---|---|
+| [Windows Server 2025 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025) | ISO, English | `-WindowsIsoPath` |
+| [SQL Server 2022 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022) | Jalankan installernya, pilih *Download Media* > ISO | `-SqlIsoPath` |
+| [System Center 2025 Virtual Machine Manager](https://www.microsoft.com/en-us/evalcenter/download-system-center-2025) | `.zip`, atau folder hasil ekstraknya | `-VmmMediaPath` |
+| [Windows ADK 10.1.26100.x](https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install) | `adksetup.exe`, bukan versi 10.1.28000 | `-AdkSetupPath` |
+| [WinPE add-on 10.1.26100.x](https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install) | `adkwinpesetup.exe`, dari halaman yang sama | `-AdkWinPESetupPath` |
+| [Alpine Linux Virtual x86_64 3.23.4](https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso) | ISO | `-AlpineIsoPath` |
+
+Tidak perlu SCVMM? Cukup unduh Windows Server dan Alpine, lalu pakai `-SkipSCVMM` di langkah 4.
+
+## 3. Tentukan tiga folder
+
+| Folder | Isi | Contoh |
+|---|---|---|
+| **Media** | Keenam unduhan. Script menambahkan `ADK-offline`, `WinPE-offline`, dan hasil ekstrak SCVMM di sini. Jangan dipindah sampai lab selesai dibangun. | `C:\ISO` |
+| **Repo** | Isi repo ini: *Code > Download ZIP* lalu ekstrak, atau `git clone`. Pilih folder yang langsung berisi `scripts`. | `C:\hands-on-hyper-v` |
+| **Lab** | Semua VM dan disknya. Dibuat oleh script; butuh 80 GB kosong. | `C:\HyperV-Lab` |
+
+Ketiganya boleh di drive mana saja.
+
+## 4. Jalankan script
+
+Buka PowerShell dengan *Run as administrator*. Semua perintah dijalankan di laptop; tidak ada yang disalin ke dalam VM.
+
+**a. Isi ketiga folder Anda**, lalu lihat nama file di folder Media:
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-cd C:\hands-on-hyper-v\scripts
+$Media = 'C:\ISO'
+$Repo  = 'C:\hands-on-hyper-v'
+$Lab   = 'C:\HyperV-Lab'
 
-.\Build-Lab.ps1 `
-  -WindowsIsoPath    C:\ISO\WindowsServer2025.iso `
-  -SqlIsoPath        C:\ISO\SQLServer2022.iso `
-  -VmmMediaPath      C:\ISO\SCVMM2025.zip `
-  -AdkSetupPath      C:\ISO\adksetup.exe `
-  -AdkWinPESetupPath C:\ISO\adkwinpesetup.exe `
-  -AlpineIsoPath     C:\ISO\alpine-virt-3.23.4-x86_64.iso
+Set-ExecutionPolicy -Scope Process Bypass -Force
+Get-ChildItem $Media
 ```
 
-- Script meminta satu password untuk seluruh lab. **Password ini tersimpan sebagai teks biasa di dalam VM Windows**, jadi
-  jangan pakai password asli. Jangan memakai tanda kutip ganda (`"`).
-- Dua kali script berhenti dan menampilkan tiga baris. Buka konsol VM yang disebut, login `root`, lalu ketik ketiganya.
-- Gagal di tengah, atau laptop restart? Jalankan perintah yang sama dengan `-StartPhase <nomor fase terakhir>` dan password
-  yang sama. VM yang mati dinyalakan lagi oleh script.
-- Selama membangun dan memakai lab, colokkan laptop ke listrik dan matikan *Sleep*.
+**b. Ganti nama file di bawah** dengan nama yang muncul tadi, lalu jalankan:
+
+```powershell
+& "$Repo\scripts\Build-Lab.ps1" `
+  -WindowsIsoPath    "$Media\WindowsServer2025.iso" `
+  -SqlIsoPath        "$Media\SQLServer2022.iso" `
+  -VmmMediaPath      "$Media\SCVMM2025.zip" `
+  -AdkSetupPath      "$Media\adksetup.exe" `
+  -AdkWinPESetupPath "$Media\adkwinpesetup.exe" `
+  -AlpineIsoPath     "$Media\alpine-virt-3.23.4-x86_64.iso" `
+  -LabPath           $Lab
+```
+
+Tanpa SCVMM: hapus baris `-SqlIsoPath`, `-VmmMediaPath`, `-AdkSetupPath`, dan `-AdkWinPESetupPath`, lalu tambahkan
+`-SkipSCVMM`.
+
+**c. Buat password lab** saat diminta: minimal 8 karakter, berisi 3 dari huruf besar, huruf kecil, angka, dan simbol, tanpa
+tanda kutip ganda (`"`). Password ini dipakai untuk semua akun lab dan **tersimpan sebagai teks biasa di dalam VM Windows**,
+jadi jangan pakai password asli.
+
+**d. Ketik tiga baris, dua kali.** Script berhenti di fase 2 dan fase 11, lalu menampilkan apa yang harus diketik:
+
+- Fase 2: Hyper-V Manager > **RTR-01** > *Connect*. Login `root`, tanpa password.
+- Fase 11: *Connect* ke **HV-NODE-01**, login `VDC\Administrator`, buka Hyper-V Manager di dalamnya > **VM-APP-01** >
+  *Connect*. Login `root`, tanpa password.
+
+Sisanya berjalan sendiri. Selama itu, colokkan laptop ke listrik dan matikan *Sleep*. Lab jadi jika muncul **Lab selesai**.
+
+## Yang dikerjakan script
+
+| Fase | Isi |
+|---|---|
+| 1 | Windows siap pakai dari ISO, dua virtual switch, tujuh VM |
+| 2 | Router RTR-01 |
+| 3–4 | Active Directory `vdc.lab` di DC-01 dan DC-02 |
+| 5 | Hyper-V dan SET Teaming di tiga server; semua server masuk domain |
+| 6–7 | Disk iSCSI dan Failover Cluster |
+| 8–10 | SQL Server, SCVMM, dan host-nya (dilewati dengan `-SkipSCVMM`) |
+| 11 | VM-APP-01 di dalam cluster |
+| 12–13 | Hyper-V Replica, lalu pemeriksaan akhir |
+
+**Berhenti di tengah, atau laptop restart?** Isi lagi ketiga folder di langkah 4a, lalu jalankan perintah yang sama dengan
+password yang sama, ditambah `-StartPhase` dan nomor fase terakhir yang tampil, misalnya `-StartPhase 6`. VM yang mati
+dinyalakan lagi oleh script. Jika pesannya menyebut nomor fase lain, ikuti pesannya.
 
 ## Script lain
 
-- `Test-Replica.ps1`: memeriksa Hyper-V Replica. Jalankan sebelum Uji 4 (Site A padam).
-- `Restore-AfterTests.ps1`: memulihkan lab setelah Uji 3 (server mati) dan setelah Uji 4.
-- `Run-ChaosTests.ps1`: menjalankan keempat uji otomatis.
-- `Remove-Lab.ps1`: menghapus seluruh lab. Tidak bisa dibatalkan.
+Jalankan dengan cara yang sama, misalnya `& "$Repo\scripts\Test-Replica.ps1"`.
+
+| Script | Gunanya |
+|---|---|
+| `Test-Replica.ps1` | Memeriksa Hyper-V Replica. Jalankan setelah lab jadi, dan sebelum Uji 4 (Site A padam). |
+| `Restore-AfterTests.ps1` | Memulihkan lab setelah Uji 3 (server mati) dan setelah Uji 4. |
+| `Run-ChaosTests.ps1` | Menjalankan keempat uji otomatis. |
+| `Remove-Lab.ps1` | Menghapus seluruh lab. **Tidak bisa dibatalkan.** Tambahkan `-LabPath $Lab` jika folder Lab bukan `C:\HyperV-Lab`. Folder Media dan Repo tidak disentuh. |
+
+File lain di `scripts` dipakai oleh `Build-Lab.ps1`; jangan dipindah. Penjelasan lengkap setiap script:
+`Get-Help "$Repo\scripts\Build-Lab.ps1" -Full`.
 
 ## Mematikan dan menyalakan lab
 
 - Mematikan: *Shut Down Cluster* di Failover Cluster Manager, lalu *Shut Down* HV-NODE-01, HV-NODE-02, HV-DRC-01, dan
   SCVMM-01. Setelah semuanya mati: DC-01, DC-02, lalu RTR-01.
 - Menyalakan: RTR-01, DC-01, dan DC-02 dulu. Setelah bisa login: HV-NODE-01, HV-NODE-02, HV-DRC-01, lalu SCVMM-01.
+
+## Jika ada masalah
+
+| Gejala | Yang dilakukan |
+|---|---|
+| *running scripts is disabled on this system* | Jalankan `Set-ExecutionPolicy -Scope Process Bypass -Force` di jendela itu. |
+| Script seperti macet | Judul jendela diawali *Select*? Jendelanya terklik dan script terjeda. Tekan Enter. |
+| *File tidak ditemukan*, atau *Media SCVMM tidak ada/tidak ditemukan* | Nama file di langkah 4b belum sama dengan isi folder Media. |
+| *Sudah ada NAT lain di laptop* | Catat dan hapus NAT itu dulu. Caranya ada di `Get-Help "$Repo\scripts\Build-Lab.ps1" -Full`. |
+| *credential is invalid* | Windows di VM masih disiapkan: tunggu. Sudah di layar login: password berbeda dengan saat lab dibuat. |
+| Disk cluster *Online (No Access)* | Restart HV-NODE-02, tunggu *Up*, lalu HV-NODE-01. DC-01 tetap menyala. |
