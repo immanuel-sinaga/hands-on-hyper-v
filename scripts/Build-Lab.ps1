@@ -222,7 +222,7 @@ if ($WithSCVMM -and $StartPhase -le 9) {
 }
 if ($StartPhase -le 2) {
     $otherNat = Get-NetNat -ErrorAction SilentlyContinue | Where-Object Name -ne 'LabTempNat'
-    if ($otherNat) { throw "Sudah ada NAT lain di laptop ($($otherNat.Name -join ', ')). Windows hanya mendukung satu; hapus dulu atau beri tahu saya." }
+    if ($otherNat) { throw "Sudah ada NAT lain di laptop ($($otherNat.Name -join ', ')). Windows hanya mendukung satu. Cara menghapus dan membuatnya lagi: Get-Help .\Build-Lab.ps1 -Full, bagian NAT." }
 }
 $drive = (Split-Path $LabPath -Qualifier).TrimEnd(':')
 $freeGB = [math]::Round((Get-PSDrive $drive).Free / 1GB)
@@ -489,12 +489,33 @@ function Confirm-HostNetwork {
     if (-not $r.Reachable) { throw "$($H.Name): gateway $($H.GW) tidak bisa di-ping setelah cek jaringan." }
 }
 
+# ---------------------------------------------------------------- melanjutkan dari tengah
+# VM lab tidak menyala sendiri setelah laptop restart. Yang sudah disiapkan fase sebelumnya dinyalakan di sini;
+# DC-01 lebih dulu, karena domain dan disk cluster ada di sana.
+if ($StartPhase -gt 2) {
+    $need = @('RTR-01')
+    if ($StartPhase -gt 3) { $need += 'DC-01' }
+    if ($StartPhase -gt 4) { $need += 'DC-02' }
+    if ($StartPhase -gt 5) { $need += @($HvHosts | ForEach-Object { $_.Name }) + $VmmVM }
+    $started = @()
+    foreach ($n in $need) {
+        if ("$((Get-VM -Name $n).State)" -eq 'Running') { continue }
+        Write-Step "$n mati, dinyalakan..."
+        Start-VM -Name $n
+        if ($n -eq 'DC-01') { Wait-VMReady -VMName $n -Cred $DomainCred } elseif ($n -ne 'RTR-01') { $started += $n }
+    }
+    foreach ($n in $started) { Wait-VMReady -VMName $n -Cred $DomainCred }
+}
+
 # ================================================================= FASE 1
 if ($StartPhase -le 1) {
     Write-Phase 1 'Golden Image, switch, VM'
     # Setup-LabHost.ps1: Golden Image dari ISO, switch, VM.
+    $global:LASTEXITCODE = 0
     & "$PSScriptRoot\Setup-LabHost.ps1" -WindowsIsoPath $WindowsIsoPath -AlpineIsoPath $AlpineIsoPath `
         -LabPath $LabPath -GoldenVhdPath $GoldenVhd
+    # Kode 99 = pemeriksaan Setup-LabHost.ps1 menemukan masalah (sudah ditampilkan) dan tidak mengubah apa pun.
+    if ($LASTEXITCODE -eq 99) { throw 'Pemeriksaan laptop belum lulus. Perbaiki masalah di atas, lalu jalankan perintah yang sama lagi.' }
 
     foreach ($name in $WindowsVMs) {
         $vhd = (Get-VMHardDiskDrive -VMName $name | Where-Object Path -like '*-OS.vhdx').Path
@@ -1111,7 +1132,7 @@ Start-ClusterGroup -Name 'VM-APP-01' | Out-Null
         try { $r = Invoke-WebRequest 'http://10.10.10.100' -UseBasicParsing -TimeoutSec 5; $up = $r.Content -match 'masih hidup' } catch { Start-Sleep 10 }
     }
     Stop-LabFileServer
-    if (-not $up) { throw 'Halaman VM-APP-01 belum muncul. Di konsol VM-APP-01, cek: cat /var/log/firstboot.log' }
+    if (-not $up) { throw 'Halaman VM-APP-01 belum muncul. Di konsol VM-APP-01, cek: cat /var/log/firstboot.log. Setelah halamannya terbuka, lanjutkan dengan -StartPhase 12 (bukan 11).' }
     Write-Host '  VM-APP-01 hidup: http://10.10.10.100' -ForegroundColor Green
 }
 

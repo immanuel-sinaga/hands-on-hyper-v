@@ -15,7 +15,8 @@ Script untuk membangun lab di video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi 
 
 ## Membangun lab
 
-PowerShell sebagai Administrator. Sesuaikan nama file dengan unduhan Anda.
+Unduh repo ini (*Code > Download ZIP*) dan ekstrak. Lalu, di PowerShell sebagai Administrator, sesuaikan folder dan nama
+file dengan milik Anda:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
@@ -33,12 +34,14 @@ cd C:\hands-on-hyper-v\scripts
 - Script meminta satu password untuk seluruh lab. **Password ini tersimpan sebagai teks biasa di dalam VM Windows**, jadi
   jangan pakai password asli. Jangan memakai tanda kutip ganda (`"`).
 - Dua kali script berhenti dan menampilkan tiga baris. Buka konsol VM yang disebut, login `root`, lalu ketik ketiganya.
-- Gagal di tengah? Perbaiki penyebabnya, lalu jalankan perintah yang sama dengan `-StartPhase <nomor fase>`.
+- Gagal di tengah, atau laptop restart? Jalankan perintah yang sama dengan `-StartPhase <nomor fase terakhir>` dan password
+  yang sama. VM yang mati dinyalakan lagi oleh script.
+- Selama membangun dan memakai lab, colokkan laptop ke listrik dan matikan *Sleep*.
 
 ## Script lain
 
-- `Test-Replica.ps1`: memeriksa Hyper-V Replica. Jalankan sebelum Uji 4.
-- `Restore-AfterTests.ps1`: memulihkan lab setelah Uji 3 dan setelah Uji 4.
+- `Test-Replica.ps1`: memeriksa Hyper-V Replica. Jalankan sebelum Uji 4 (Site A padam).
+- `Restore-AfterTests.ps1`: memulihkan lab setelah Uji 3 (server mati) dan setelah Uji 4.
 - `Run-ChaosTests.ps1`: menjalankan keempat uji otomatis.
 - `Remove-Lab.ps1`: menghapus seluruh lab. Tidak bisa dibatalkan.
 

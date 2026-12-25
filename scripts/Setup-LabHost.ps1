@@ -60,7 +60,7 @@
     Sesudahnya  : Build-Lab.ps1 melanjutkan ke fase 2 (RTR-01).
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; yang sudah ada dan sesuai dilewati.
                   VM yang baru dibuat sebagian: hapus VM itu di Hyper-V Manager, lalu jalankan lagi.
-    Jangan pindahkan ISO Alpine selama lab dipakai: RTR-01 memakainya dari lokasi aslinya.
+    Jangan pindahkan ISO Alpine sampai Build-Lab.ps1 selesai: RTR-01 dan VM-APP-01 diinstal darinya.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path,   # folder media; default: folder saat ini (cd)
@@ -99,7 +99,7 @@ function Stop-IfProblems {
     Write-Host ''
     $script:Problems | ForEach-Object { Write-Host $_ -ForegroundColor Red }
     Write-Host "`nTidak ada yang diubah. Perbaiki $($script:Problems.Count) masalah di atas, lalu jalankan skrip ini lagi." -ForegroundColor Yellow
-    exit 1
+    exit 99   # dibaca Build-Lab.ps1
 }
 
 # ---------------------------------------------------------------- rencana VM (satu baris = satu VM)
@@ -470,5 +470,5 @@ Get-VM -Name $vms.Name | Format-Table Name, State, ProcessorCount,
     @{n='RAM (MB)'; e={ $_.MemoryStartup / 1MB }}, DynamicMemoryEnabled,
     @{n='Nested'; e={ (Get-VMProcessor -VMName $_.Name).ExposeVirtualizationExtensions }}
 if ($AlpineIsoPath) {
-    Write-Host "Jangan pindahkan $(Split-Path $AlpineIsoPath -Leaf) selama lab dipakai (RTR-01 memakainya dari $(Split-Path $AlpineIsoPath))." -ForegroundColor Yellow
+    Write-Host "Jangan pindahkan $(Split-Path $AlpineIsoPath -Leaf) dari $(Split-Path $AlpineIsoPath) sampai Build-Lab.ps1 selesai." -ForegroundColor Yellow
 }

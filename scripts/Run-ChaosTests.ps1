@@ -299,5 +299,5 @@ if ($n -eq 2 -and "$($g.State)" -ne 'Online') { Start-ClusterGroup -Name 'VM-APP
 # ---------------------------------------------------------------- ringkasan
 Write-Title 'Ringkasan'
 $Results | Format-Table -AutoSize -Wrap
-if (@($Results | Where-Object Hasil -eq 'GAGAL').Count) { Write-Host 'Ada uji yang GAGAL. Kirim seluruh output ini.' -ForegroundColor Red }
+if (@($Results | Where-Object Hasil -eq 'GAGAL').Count) { Write-Host 'Ada uji yang GAGAL. Penyebabnya ada di kolom Rincian.' -ForegroundColor Red }
 else { Write-Host 'Semua uji LULUS.' -ForegroundColor Green }
