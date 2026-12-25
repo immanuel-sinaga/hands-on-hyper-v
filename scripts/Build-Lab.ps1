@@ -462,6 +462,35 @@ function Test-VMDomainJoined {
     [bool](Invoke-VM $VMName $LocalCred { (Get-CimInstance Win32_ComputerSystem).PartOfDomain })
 }
 
+# Hanya saat melanjutkan (-StartPhase 2 ke atas): $true jika server sudah menjadi domain controller vdc.lab, sehingga
+# promosinya dilewati. Dibaca dari peran Windows, BUKAN dari berhasil-tidaknya login: VDC\Administrator bisa diterima
+# server yang belum bergabung (password lokalnya sama), dan .\Administrator bisa ditolak setelah promosi.
+function Test-VMIsDC {
+    param([string]$VMName, [int]$TimeoutMin = 30)
+    Write-Step "memeriksa apakah $VMName sudah menjadi domain controller..."
+    $start = Get-Date
+    $nextInfo = 2; $hinted = $false; $last = ''
+    while (((Get-Date) - $start).TotalMinutes -lt $TimeoutMin) {
+        foreach ($c in $DomainCred, $LocalCred) {
+            try {
+                $r = Invoke-Command -VMName $VMName -Credential $c -ErrorAction Stop -ScriptBlock {
+                    $cs = Get-CimInstance Win32_ComputerSystem
+                    [pscustomobject]@{ IsDC = ($cs.DomainRole -ge 4 -and $cs.Domain -eq 'vdc.lab') }
+                }
+                return [bool]$r.IsDC
+            } catch { $last = $_.Exception.Message }
+        }
+        $min = [int][math]::Floor(((Get-Date) - $start).TotalMinutes)
+        if ($min -ge $nextInfo) { Write-Host "    $VMName ($min menit): belum siap: $last" -ForegroundColor DarkGray; $nextInfo = $min + 2 }
+        if ($min -ge 10 -and -not $hinted -and $last -like '*credential is invalid*') {
+            Write-Host "    Layar $VMName sudah 'Press Ctrl+Alt+Delete'? Berarti password berbeda dengan saat VM dibuat: Ctrl+C, lalu jalankan lagi dengan password itu." -ForegroundColor Yellow
+            $hinted = $true
+        }
+        Start-Sleep -Seconds 15
+    }
+    throw "$VMName belum siap setelah $TimeoutMin menit. Lihat layarnya: Hyper-V Manager > $VMName > Connect. (Pesan terakhir: $last)"
+}
+
 # Pastikan SET-vSwitch + IP host ada sebelum langkah yang butuh jaringan (cadangan; juga menampilkan peringatan jika harus diperbaiki).
 function Confirm-HostNetwork {
     param([hashtable]$H)
@@ -587,18 +616,22 @@ if ($StartPhase -le 2) {
 if ($StartPhase -le 3) {
     Write-Phase 3 'DC-01: forest vdc.lab'
     Start-VM -Name 'DC-01'
-    Wait-VMReady -VMName 'DC-01' -Cred $LocalCred
-    Invoke-VM 'DC-01' $LocalCred $SetIpBlock -ArgumentList '10.10.10.10', '10.10.10.1', @('127.0.0.1'), $null
-    Write-Step 'instal AD DS + promosi forest (server restart otomatis)...'
-    try {
-        Invoke-VM 'DC-01' $LocalCred {
-            param($pw)
-            Install-WindowsFeature AD-Domain-Services, DNS -IncludeManagementTools | Out-Null
-            Install-ADDSForest -DomainName 'vdc.lab' -DomainNetbiosName 'VDC' -InstallDns `
-                -SafeModeAdministratorPassword (ConvertTo-SecureString $pw -AsPlainText -Force) -Force -WarningAction SilentlyContinue | Out-Null
-        } -ArgumentList $Pw
-    } catch { Write-Step "sesi terputus karena restart (normal): $($_.Exception.Message)" }
-    Start-Sleep -Seconds 60
+    if ($StartPhase -gt 1 -and (Test-VMIsDC 'DC-01')) {
+        Write-Step 'DC-01 sudah menjadi domain controller vdc.lab, promosi dilewati.'
+    } else {
+        Wait-VMReady -VMName 'DC-01' -Cred $LocalCred
+        Invoke-VM 'DC-01' $LocalCred $SetIpBlock -ArgumentList '10.10.10.10', '10.10.10.1', @('127.0.0.1'), $null
+        Write-Step 'instal AD DS + promosi forest (server restart otomatis)...'
+        try {
+            Invoke-VM 'DC-01' $LocalCred {
+                param($pw)
+                Install-WindowsFeature AD-Domain-Services, DNS -IncludeManagementTools | Out-Null
+                Install-ADDSForest -DomainName 'vdc.lab' -DomainNetbiosName 'VDC' -InstallDns `
+                    -SafeModeAdministratorPassword (ConvertTo-SecureString $pw -AsPlainText -Force) -Force -WarningAction SilentlyContinue | Out-Null
+            } -ArgumentList $Pw
+        } catch { Write-Step "sesi terputus karena restart (normal): $($_.Exception.Message)" }
+        Start-Sleep -Seconds 60
+    }
     Wait-VMReady -VMName 'DC-01' -Cred $DomainCred
     Write-Step 'menunggu layanan AD siap...'
     Invoke-VM 'DC-01' $DomainCred { for ($i = 0; $i -lt 60; $i++) { try { Get-ADDomain | Out-Null; return } catch { Start-Sleep 10 } }; throw 'AD belum siap.' }
@@ -607,6 +640,10 @@ if ($StartPhase -le 3) {
 # ================================================================= FASE 4
 if ($StartPhase -le 4) {
     Write-Phase 4 'Sites & akun; DC-02'
+    if ($StartPhase -eq 4) {   # DC-01 mungkin baru dinyalakan; layanan AD menjawab beberapa saat setelah login bisa
+        Write-Step 'menunggu layanan AD siap...'
+        Invoke-VM 'DC-01' $DomainCred { for ($i = 0; $i -lt 60; $i++) { try { Get-ADDomain | Out-Null; return } catch { Start-Sleep 10 } }; throw 'AD belum siap.' }
+    }
     Invoke-VM 'DC-01' $DomainCred {
         param($pw)
         $ErrorActionPreference = 'Stop'
@@ -614,9 +651,12 @@ if ($StartPhase -le 4) {
         $def = Get-ADReplicationSite -Filter "Name -eq 'Default-First-Site-Name'"
         if ($def) { Get-ADObject -Identity $def.DistinguishedName | Rename-ADObject -NewName 'Site-A-DC' }
         if (-not (Get-ADReplicationSite -Filter "Name -eq 'Site-B-DRC'")) { New-ADReplicationSite -Name 'Site-B-DRC' }
-        New-ADReplicationSubnet -Name '10.10.10.0/24' -Site 'Site-A-DC'  -ErrorAction SilentlyContinue
-        New-ADReplicationSubnet -Name '10.20.20.0/24' -Site 'Site-B-DRC' -ErrorAction SilentlyContinue
-        Set-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -SitesIncluded @{ Add = 'Site-B-DRC' }
+        # Yang sudah ada dilewati, agar fase ini aman diulang.
+        if (-not (Get-ADReplicationSubnet -Filter "Name -eq '10.10.10.0/24'")) { New-ADReplicationSubnet -Name '10.10.10.0/24' -Site 'Site-A-DC' -ErrorAction SilentlyContinue }
+        if (-not (Get-ADReplicationSubnet -Filter "Name -eq '10.20.20.0/24'")) { New-ADReplicationSubnet -Name '10.20.20.0/24' -Site 'Site-B-DRC' -ErrorAction SilentlyContinue }
+        $link = Get-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -Properties SitesIncluded
+        $included = @($link.SitesIncluded | ForEach-Object { ($_ -split ',')[0] -replace '^CN=' })
+        if ('Site-B-DRC' -notin $included) { Set-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -SitesIncluded @{ Add = 'Site-B-DRC' } }
         Set-ADReplicationSiteLink -Identity 'DEFAULTIPSITELINK' -Replace @{ options = 1 }
         if (-not (Get-ADUser -Filter "SamAccountName -eq 'svc-vmm'")) {
             New-ADUser -Name 'svc-vmm' -SamAccountName 'svc-vmm' -AccountPassword (ConvertTo-SecureString $pw -AsPlainText -Force) -Enabled $true -PasswordNeverExpires $true -Description 'Akun layanan SCVMM'
@@ -631,21 +671,25 @@ if ($StartPhase -le 4) {
     } -ArgumentList $Pw
 
     Start-VM -Name 'DC-02'
-    Wait-VMReady -VMName 'DC-02' -Cred $LocalCred
-    Invoke-VM 'DC-02' $LocalCred $SetIpBlock -ArgumentList '10.20.20.10', '10.20.20.1', @('10.10.10.10'), $null
-    $reach = Invoke-VM 'DC-02' $LocalCred { (Test-NetConnection 10.10.10.10 -Port 389 -WarningAction SilentlyContinue).TcpTestSucceeded }
-    if (-not $reach) { throw 'DC-02 tidak bisa mencapai DC-01 (10.10.10.10:389). Cek routing RTR-01 (fase 2).' }
-    Write-Step 'promosi DC-02 (restart otomatis)...'
-    try {
-        Invoke-VM 'DC-02' $LocalCred {
-            param($pw)
-            $s = ConvertTo-SecureString $pw -AsPlainText -Force
-            Install-WindowsFeature AD-Domain-Services, DNS -IncludeManagementTools | Out-Null
-            Install-ADDSDomainController -DomainName 'vdc.lab' -SiteName 'Site-B-DRC' -InstallDns `
-                -Credential ([pscredential]::new('VDC\Administrator', $s)) -SafeModeAdministratorPassword $s -Force -WarningAction SilentlyContinue | Out-Null
-        } -ArgumentList $Pw
-    } catch { Write-Step "sesi terputus karena restart (normal): $($_.Exception.Message)" }
-    Start-Sleep -Seconds 60
+    if ($StartPhase -gt 1 -and (Test-VMIsDC 'DC-02')) {
+        Write-Step 'DC-02 sudah menjadi domain controller vdc.lab, promosi dilewati.'
+    } else {
+        Wait-VMReady -VMName 'DC-02' -Cred $LocalCred
+        Invoke-VM 'DC-02' $LocalCred $SetIpBlock -ArgumentList '10.20.20.10', '10.20.20.1', @('10.10.10.10'), $null
+        $reach = Invoke-VM 'DC-02' $LocalCred { (Test-NetConnection 10.10.10.10 -Port 389 -WarningAction SilentlyContinue).TcpTestSucceeded }
+        if (-not $reach) { throw 'DC-02 tidak bisa mencapai DC-01 (10.10.10.10:389). Cek routing RTR-01 (fase 2).' }
+        Write-Step 'promosi DC-02 (restart otomatis)...'
+        try {
+            Invoke-VM 'DC-02' $LocalCred {
+                param($pw)
+                $s = ConvertTo-SecureString $pw -AsPlainText -Force
+                Install-WindowsFeature AD-Domain-Services, DNS -IncludeManagementTools | Out-Null
+                Install-ADDSDomainController -DomainName 'vdc.lab' -SiteName 'Site-B-DRC' -InstallDns `
+                    -Credential ([pscredential]::new('VDC\Administrator', $s)) -SafeModeAdministratorPassword $s -Force -WarningAction SilentlyContinue | Out-Null
+            } -ArgumentList $Pw
+        } catch { Write-Step "sesi terputus karena restart (normal): $($_.Exception.Message)" }
+        Start-Sleep -Seconds 60
+    }
     Wait-VMReady -VMName 'DC-02' -Cred $DomainCred
     Invoke-VM 'DC-02' $DomainCred { $a = (Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1).Name; Set-DnsClientServerAddress -InterfaceAlias $a -ServerAddresses 10.20.20.10, 10.10.10.10 }
     Invoke-VM 'DC-01' $DomainCred { $a = (Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1).Name; Set-DnsClientServerAddress -InterfaceAlias $a -ServerAddresses 10.10.10.10, 10.20.20.10 }
