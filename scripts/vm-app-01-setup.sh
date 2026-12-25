@@ -93,7 +93,7 @@ if [ ! -e /sys/class/net/eth0 ]; then
 fi
 if [ ! -f "$HERE/hv_set_ifconfig" ]; then
     problem "File hv_set_ifconfig" "tidak ada di $HERE" "di folder yang sama dengan skrip ini" \
-        "salin juga hv_set_ifconfig dari folder 05-cluster repo ke $HERE"
+        "salin juga hv_set_ifconfig dari folder scripts di repo ke $HERE"
 fi
 
 net_plan="write"

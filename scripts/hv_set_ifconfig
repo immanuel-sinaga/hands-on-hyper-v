@@ -8,7 +8,6 @@
 #
 # Pasang dengan vm-app-01-setup.sh. WAJIB diuji sebelum Uji 4: Test-Replica.ps1
 # (Test Failover di HV-DRC-01) harus melaporkan IP 10.20.20.100. Jika gagal, lihat /var/log/hv_set_ifconfig.log.
-#
 
 LOG=/var/log/hv_set_ifconfig.log
 CFG="${1:-}"

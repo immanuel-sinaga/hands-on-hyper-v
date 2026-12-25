@@ -4,7 +4,7 @@ Script untuk membangun lab di video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi 
 
 ## Yang dibutuhkan
 
-- Laptop RAM 32 GB, CPU 8 thread, SSD kosong 80 GB, minimal Windows 11 Pro dengan Hyper-V aktif, dan internet.
+- Laptop RAM 32 GB, CPU 8 thread, SSD kosong 80 GB setelah semua unduhan, minimal Windows 11 Pro dengan Hyper-V aktif, dan internet.
 - Belum ada NAT lain di Windows (misalnya dari Docker). Jika ada, script berhenti dan memberi tahu.
 - Enam unduhan ini di satu folder, misalnya `C:\ISO`:
   - [Windows Server 2025 Evaluation](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025) (ISO)

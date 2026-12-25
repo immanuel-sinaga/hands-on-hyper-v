@@ -113,6 +113,8 @@ function Repair-Replication {
         switch -Regex ($state) {
             '^WaitingForStartResynchronize$' { Resume-VMReplication -VMName 'VM-APP-01' -Resynchronize; "resinkronisasi dimulai" }
             '^(Suspended|Error|ResynchronizeSuspended)$' { Resume-VMReplication -VMName 'VM-APP-01'; "replikasi dilanjutkan dari $state" }
+            # Sudah berjalan lagi, tetapi statistiknya masih menghitung siklus yang gagal selama node atau Site A mati.
+            '^Replicating$' { Reset-VMReplicationStatistics -VMName 'VM-APP-01'; "replikasi berjalan; statistik lama direset" }
             default { "menunggu ($state)" }
         }
     } catch { "tindakan untuk $state gagal, dicoba lagi nanti: $($_.Exception.Message)" }

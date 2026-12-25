@@ -343,14 +343,14 @@ $script:FileServer = $null
 function Start-LabFileServer {
     if ($script:FileServer -and $script:FileServer.State -eq 'Running') { return }
     if (-not (Get-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -ErrorAction SilentlyContinue)) {
-        New-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -Direction Inbound -Protocol TCP -LocalPort $FilePort -Action Allow -Profile Any | Out-Null
+        New-NetFirewallRule -DisplayName 'Lab temp HTTP 8080' -Direction Inbound -Protocol TCP -LocalAddress $LaptopIP -LocalPort $FilePort -Action Allow -Profile Any | Out-Null
     }
     $script:FileServer = Start-Job -ArgumentList $PSScriptRoot, $FilePort -ScriptBlock {
         param($root, $port)
         $l = [System.Net.HttpListener]::new(); $l.Prefixes.Add("http://+:$port/"); $l.Start()
         while ($l.IsListening) {
             $c = $l.GetContext()
-            $p = Join-Path $root ($c.Request.Url.AbsolutePath.TrimStart('/') -replace '/', '\')
+            $p = Join-Path $root ([IO.Path]::GetFileName($c.Request.Url.AbsolutePath))   # hanya file di folder ini
             if (Test-Path $p -PathType Leaf) {
                 $b = [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($p) -replace "`r`n", "`n"))
                 $c.Response.OutputStream.Write($b, 0, $b.Length)
@@ -654,10 +654,17 @@ if ($StartPhase -le 4) {
 # ================================================================= FASE 5
 if ($StartPhase -le 5) {
     Write-Phase 5 'Host Hyper-V, SET, join domain; SCVMM-01'
+    # Akun SCVMM harus admin lokal di setiap host. Dijalankan juga di host yang sudah join, kalau-kalau run
+    # sebelumnya terputus tepat setelah join.
+    $HostAdminBlock = {
+        foreach ($m in 'VDC\svc-vmm', 'VDC\svc-vmmhost') {
+            if (-not (Get-LocalGroupMember -Group Administrators | Where-Object Name -eq $m)) { Add-LocalGroupMember -Group Administrators -Member $m }
+        }
+    }
     foreach ($h in $HvHosts) {
         $n = $h.Name
         Start-VM -Name $n -ErrorAction SilentlyContinue
-        if (Test-VMDomainJoined $n) { Write-Step "$n sudah join domain, dilewati."; continue }
+        if (Test-VMDomainJoined $n) { Write-Step "$n sudah join domain, dilewati."; Invoke-VM $n $DomainCred $HostAdminBlock; continue }
 
         Write-Step "${n}: nama NIC + role Hyper-V"
         Invoke-VM $n $LocalCred {
@@ -698,11 +705,7 @@ if ($StartPhase -le 5) {
         Write-Step "${n}: join vdc.lab"
         Invoke-VM $n $LocalCred $JoinBlock -ArgumentList $Pw
         Restart-VMGuest -VMName $n -WaitCred $DomainCred
-        Invoke-VM $n $DomainCred {
-            foreach ($m in 'VDC\svc-vmm', 'VDC\svc-vmmhost') {
-                if (-not (Get-LocalGroupMember -Group Administrators | Where-Object Name -eq $m)) { Add-LocalGroupMember -Group Administrators -Member $m }
-            }
-        }
+        Invoke-VM $n $DomainCred $HostAdminBlock
     }
 
     $n = 'SCVMM-01'

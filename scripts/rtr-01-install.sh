@@ -1,7 +1,6 @@
 #!/bin/sh
-# Instal Alpine ke disk RTR-01 tanpa tanya-jawab, sebagai router antar situs
-# Dipanggil dari konsol RTR-01
-# (live ISO) oleh Build-Lab.ps1 fase 2, SETELAH NIC Site A diberi 10.10.10.1/24.
+# Instal Alpine ke disk RTR-01 tanpa tanya-jawab, sebagai router antar situs.
+# Dipanggil dari konsol RTR-01 (live ISO) oleh Build-Lab.ps1 fase 2, SETELAH NIC Site A diberi 10.10.10.1/24.
 # Butuh internet lewat NAT sementara di laptop (10.10.10.254).
 #
 # NIC Site A dikenali dari alamat 10.10.10.1 yang baru diketik; NIC lain menjadi Site B.
