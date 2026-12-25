@@ -42,7 +42,7 @@
 
 .NOTES
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media; internet aktif
-    Sebelumnya  : unduh 6 file di atas ke satu folder (link: docs/membangun-lab.md)
+    Sebelumnya  : unduh 6 file di atas ke satu folder (link: README)
     Sesudahnya  : scripts/01-base-infrastructure/Build-BaseInfra.ps1 dari folder media yang sama
     Pemulihan   : script berhenti di tengah? Jalankan lagi; unduhan/ekstrak yang terputus diulang.
                   Ctrl+C ikut menghentikan installer ADK/WinPE. Menutup jendela tidak.
@@ -193,7 +193,7 @@ foreach ($c in Get-ChildItem -Path $MediaPath -Filter '*.iso' -File | Where-Obje
 if ($WindowsIso) { Write-Step "Windows Server 2025 : $(Split-Path $WindowsIso -Leaf)" }
 else {
     Add-Problem 'ISO Windows Server 2025' $(if ($rejected) { $rejected -join '; ' } else { 'tidak ada' }) `
-        'ISO Windows Server 2025 Evaluation (berisi Standard Desktop Experience)' 'unduh ISO dari Evaluation Center (lihat docs/membangun-lab.md) ke folder ini'
+        'ISO Windows Server 2025 Evaluation (berisi Standard Desktop Experience)' 'unduh ISO dari Evaluation Center (lihat README) ke folder ini'
 }
 
 # --- ISO SQL Server 2022
@@ -209,7 +209,7 @@ if (-not $sqlIsos) {
 # --- ISO Alpine
 $AlpineIso = Find-AlpineIso $MediaPath
 if ($AlpineIso) { Write-Step "Alpine              : $(Split-Path $AlpineIso -Leaf)" }
-else { Add-Problem 'ISO Alpine' 'tidak ada' 'alpine-virt-<versi>-x86_64.iso' 'unduh Alpine Linux Virtual x86_64 (lihat docs/membangun-lab.md) ke folder ini' }
+else { Add-Problem 'ISO Alpine' 'tidak ada' 'alpine-virt-<versi>-x86_64.iso' 'unduh Alpine Linux Virtual x86_64 (lihat README) ke folder ini' }
 
 # --- ADK + WinPE: installer harus versi 10.1.26100.x; layout dibuat di samping installer
 $layouts = @(
@@ -219,7 +219,7 @@ $layouts = @(
 foreach ($l in $layouts) {
     $leaf = Split-Path $l.Exe -Leaf
     if (-not (Test-Path $l.Exe -PathType Leaf)) {
-        Add-Problem $l.Name 'tidak ada' $leaf "unduh $($l.Name) 10.1.26100.x (lihat docs/membangun-lab.md) ke folder ini"; continue
+        Add-Problem $l.Name 'tidak ada' $leaf "unduh $($l.Name) 10.1.26100.x (lihat README) ke folder ini"; continue
     }
     $v = (Get-Item $l.Exe).VersionInfo.ProductVersion
     # Hanya ADK 10.1.26100.x yang mendukung Windows Server 2025; 10.1.28000.x tidak.
@@ -240,7 +240,7 @@ foreach ($l in $layouts) {
 $vmmZip = @(Get-ChildItem -Path $MediaPath -Filter 'SCVMM*.zip' -File)[0]
 $VmmDir = if ($vmmZip) { Join-Path $MediaPath $vmmZip.BaseName } else { $null }
 if (-not $vmmZip) {
-    Add-Problem 'SCVMM 2025' 'tidak ada' 'SCVMM*.zip' 'unduh System Center 2025 Virtual Machine Manager Evaluation (lihat docs/membangun-lab.md) ke folder ini'
+    Add-Problem 'SCVMM 2025' 'tidak ada' 'SCVMM*.zip' 'unduh System Center 2025 Virtual Machine Manager Evaluation (lihat README) ke folder ini'
 } elseif ((Test-Path "$VmmDir\.extract-started") -or -not (Find-VmmSetupDir $VmmDir)) {
     $ours = Test-Path "$VmmDir\.extract-started"
     if ((Test-Path $VmmDir) -and -not $ours -and (Get-ChildItem $VmmDir -Force)) {
