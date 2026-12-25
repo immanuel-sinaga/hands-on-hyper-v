@@ -1228,5 +1228,5 @@ $webOk = try { (Invoke-WebRequest 'http://10.10.10.100' -UseBasicParsing -Timeou
             Write-Host ("  {0}: {1}" -f $(if ($ok) { 'LULUS' } else { 'GAGAL' }), $c[1]) -ForegroundColor $(if ($ok) { 'Green' } else { 'Red' })
         }
     }
-    Write-Host "`nLab selesai. Selanjutnya Test-Replica.ps1, lalu keempat uji: lihat README, atau Run-ChaosTests.ps1 (gladi otomatis)." -ForegroundColor Green
+    Write-Host "`nLab selesai. Selanjutnya Test-Replica.ps1, lalu keempat uji: manual, atau otomatis dengan Run-ChaosTests.ps1." -ForegroundColor Green
 }

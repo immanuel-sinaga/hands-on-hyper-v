@@ -56,7 +56,7 @@
 .NOTES
     Dipanggil   : Build-Lab.ps1 fase 1. Tidak perlu dijalankan sendiri.
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media
-    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (README, bagian Lab data center)
+    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (lihat README)
     Sesudahnya  : Build-Lab.ps1 melanjutkan ke fase 2 (RTR-01).
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; yang sudah ada dan sesuai dilewati.
                   VM yang baru dibuat sebagian: hapus VM itu di Hyper-V Manager, lalu jalankan lagi.
