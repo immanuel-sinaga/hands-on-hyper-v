@@ -42,7 +42,8 @@ Ketiganya boleh di drive mana saja.
 
 ## 4. Jalankan script
 
-Buka PowerShell dengan *Run as administrator*. Semua perintah dijalankan di laptop; tidak ada yang disalin ke dalam VM.
+Buka **Windows PowerShell** (bawaan Windows) dengan *Run as administrator*. Semua perintah dijalankan di laptop; tidak ada
+yang disalin ke dalam VM.
 
 **a. Isi ketiga folder Anda**, lalu lihat nama file di folder Media:
 
@@ -55,7 +56,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 Get-ChildItem $Media
 ```
 
-**b. Ganti nama file di bawah** dengan nama yang muncul tadi, lalu jalankan:
+**b. Ganti nama file di bawah** dengan nama yang muncul tadi, lalu jalankan di jendela yang sama:
 
 ```powershell
 & "$Repo\scripts\Build-Lab.ps1" `
@@ -68,20 +69,38 @@ Get-ChildItem $Media
   -LabPath           $Lab
 ```
 
-Tanpa SCVMM: hapus baris `-SqlIsoPath`, `-VmmMediaPath`, `-AdkSetupPath`, dan `-AdkWinPESetupPath`, lalu tambahkan
-`-SkipSCVMM`.
+Tanpa SCVMM: hapus baris `-SqlIsoPath`, `-VmmMediaPath`, `-AdkSetupPath`, dan `-AdkWinPESetupPath`, lalu tulis
+`-SkipSCVMM` di akhir baris terakhir: `-LabPath $Lab -SkipSCVMM`.
 
-**c. Buat password lab** saat diminta: minimal 8 karakter, berisi 3 dari huruf besar, huruf kecil, angka, dan simbol, tanpa
-tanda kutip ganda (`"`). Password ini dipakai untuk semua akun lab dan **tersimpan sebagai teks biasa di dalam VM Windows**,
-jadi jangan pakai password asli.
+**c. Buat password lab** saat script memintanya di awal: minimal 8 karakter, berisi 3 dari huruf besar,
+huruf kecil, angka, dan simbol, tanpa tanda kutip ganda (`"`). Password ini dipakai untuk semua akun lab dan **tersimpan sebagai teks biasa di dalam VM Windows**,
+jadi jangan pakai password asli. Simpan, karena script lain juga memintanya.
 
-**d. Ketik tiga baris, dua kali.** Script berhenti di fase 2 dan fase 11, lalu menampilkan apa yang harus diketik:
+**d. Ketik tiga baris, dua kali.** Script berhenti di fase 2 dan fase 11, lalu menampilkan apa yang harus
+diketik. Ctrl+V tidak berfungsi di konsol VM: ketik persis seperti di layar, atau pakai menu
+*Clipboard > Type clipboard text*.
 
 - Fase 2: Hyper-V Manager > **RTR-01** > *Connect*. Login `root`, tanpa password.
 - Fase 11: *Connect* ke **HV-NODE-01**, login `VDC\Administrator`, buka Hyper-V Manager di dalamnya > **VM-APP-01** >
   *Connect*. Login `root`, tanpa password.
 
-Sisanya berjalan sendiri. Selama itu, colokkan laptop ke listrik dan matikan *Sleep*. Lab jadi jika muncul **Lab selesai**.
+Sisanya berjalan sendiri. Selama membangun dan memakai lab, colokkan laptop ke listrik dan matikan *Sleep*.
+
+**e. Selesai** jika muncul **Lab selesai**. Buka <http://10.10.10.100> di browser laptop: halaman VM-APP-01 harus tampil.
+Login di semua VM Windows memakai `VDC\Administrator` dan password lab. Lalu periksa replikanya:
+
+```powershell
+& "$Repo\scripts\Test-Replica.ps1"
+```
+
+## Jika script berhenti, atau laptop restart
+
+1. Perbaiki penyebabnya jika script menyebutkannya.
+2. Buka lagi Windows PowerShell sebagai Administrator dan ulangi langkah 4a.
+3. Jalankan perintah 4b yang sama dengan password yang sama. Di akhir baris terakhir, tulis nomor fase terakhir
+   yang tampil, misalnya `-LabPath $Lab -StartPhase 6`. Jika pesannya menyebut nomor lain, ikuti pesannya.
+
+VM yang mati dinyalakan lagi oleh script.
 
 ## Yang dikerjakan script
 
@@ -96,20 +115,16 @@ Sisanya berjalan sendiri. Selama itu, colokkan laptop ke listrik dan matikan *Sl
 | 11 | VM-APP-01 di dalam cluster |
 | 12–13 | Hyper-V Replica, lalu pemeriksaan akhir |
 
-**Berhenti di tengah, atau laptop restart?** Isi lagi ketiga folder di langkah 4a, lalu jalankan perintah yang sama dengan
-password yang sama, ditambah `-StartPhase` dan nomor fase terakhir yang tampil, misalnya `-StartPhase 6`. VM yang mati
-dinyalakan lagi oleh script. Jika pesannya menyebut nomor fase lain, ikuti pesannya.
-
 ## Script lain
 
-Jalankan dengan cara yang sama, misalnya `& "$Repo\scripts\Test-Replica.ps1"`.
+Jalankan dengan cara yang sama: `& "$Repo\scripts\<nama script>"`, setelah langkah 4a.
 
 | Script | Gunanya |
 |---|---|
-| `Test-Replica.ps1` | Memeriksa Hyper-V Replica. Jalankan setelah lab jadi, dan sebelum Uji 4 (Site A padam). |
+| `Test-Replica.ps1` | Memeriksa Hyper-V Replica. Jalankan lagi sebelum Uji 4 (Site A padam). |
 | `Restore-AfterTests.ps1` | Memulihkan lab setelah Uji 3 (server mati) dan setelah Uji 4. |
-| `Run-ChaosTests.ps1` | Menjalankan keempat uji otomatis. |
-| `Remove-Lab.ps1` | Menghapus seluruh lab. **Tidak bisa dibatalkan.** Tambahkan `-LabPath $Lab` jika folder Lab bukan `C:\HyperV-Lab`. Folder Media dan Repo tidak disentuh. |
+| `Run-ChaosTests.ps1` | Menjalankan keempat uji otomatis. Uji 4 dibatalkan dan Site A dipulihkan di akhir. |
+| `Remove-Lab.ps1` | Menghapus seluruh lab setelah Anda mengetik `HAPUS`. **Tidak bisa dibatalkan.** Tambahkan `-LabPath $Lab` jika folder Lab bukan `C:\HyperV-Lab`. Folder Media dan Repo tidak disentuh. |
 
 File lain di `scripts` dipakai oleh `Build-Lab.ps1`; jangan dipindah. Penjelasan lengkap setiap script:
 `Get-Help "$Repo\scripts\Build-Lab.ps1" -Full`.
