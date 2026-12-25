@@ -25,7 +25,7 @@
          - RTR-01 (Alpine): disk kosong 4 GB + ISO Alpine, Secure Boot mati.
          - HV-NODE-01/02, HV-DRC-01: RAM static, nested virtualization, MAC spoofing,
            2 NIC bernama Uplink-1 dan Uplink-2 (device naming aktif).
-         - VM-APP-01 TIDAK dibuat di sini: ia VM nested di dalam cluster (old-scripts/05-cluster).
+         - VM-APP-01 TIDAK dibuat di sini: ia VM nested di dalam cluster (old/scripts/05-cluster).
 
     Sudah ada dan sesuai = dilewati, jadi skrip aman dijalankan ulang.
 
@@ -43,7 +43,7 @@
 .EXAMPLE
     # PowerShell sebagai Administrator
     cd C:\ISO                                       # folder media
-    & 'C:\hands-on-hyper-v\old\old-scripts\00-laptop\00-Setup-Lab.ps1'
+    & 'C:\hands-on-hyper-v\old\scripts\00-laptop\00-Setup-Lab.ps1'
 
 .EXAMPLE
     # Laptop 64 GB: SCVMM-01 boleh memakai hingga 16 GB; VM disimpan di drive lain
@@ -57,12 +57,12 @@
     Video       : Scene 2.1 (Laptop & VM)
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media
     Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (docs/membangun-lab.md bagian Kebutuhan)
-    Sesudahnya  : nyalakan RTR-01, instal Alpine (setup-alpine), lalu old-scripts/01-router/rtr-01-setup.sh.
+    Sesudahnya  : nyalakan RTR-01, instal Alpine (setup-alpine), lalu old/scripts/01-router/rtr-01-setup.sh.
                   VM Windows: saat pertama kali menyala, OOBE meminta password Administrator.
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; yang sudah ada dan sesuai dilewati.
                   VM yang baru dibuat sebagian: hapus VM itu di Hyper-V Manager, lalu jalankan lagi.
     Jangan pindahkan ISO Alpine selama lab dipakai: RTR-01 memakainya dari lokasi aslinya.
-    SALINAN dari old-scripts/00-laptop/00-Setup-Lab.ps1, dipanggil oleh Build-Lab.ps1 fase 1. Samakan jika salah satu berubah.
+    SALINAN dari old/scripts/00-laptop/00-Setup-Lab.ps1, dipanggil oleh Build-Lab.ps1 fase 1. Samakan jika salah satu berubah.
 #>
 param(
     [string]$MediaPath = (Get-Location).Path,   # folder media; default: folder saat ini (cd)
@@ -469,7 +469,7 @@ Write-Host ''
 Get-VM -Name $vms.Name | Format-Table Name, State, ProcessorCount,
     @{n='RAM (MB)'; e={ $_.MemoryStartup / 1MB }}, DynamicMemoryEnabled,
     @{n='Nested'; e={ (Get-VMProcessor -VMName $_.Name).ExposeVirtualizationExtensions }}
-Write-Host 'Selesai. Selanjutnya: nyalakan RTR-01, instal Alpine (setup-alpine), lalu old-scripts/01-router/rtr-01-setup.sh.' -ForegroundColor Yellow
+Write-Host 'Selesai. Selanjutnya: nyalakan RTR-01, instal Alpine (setup-alpine), lalu old/scripts/01-router/rtr-01-setup.sh.' -ForegroundColor Yellow
 Write-Host 'VM Windows: saat pertama kali menyala, OOBE meminta password Administrator.' -ForegroundColor Yellow
 if ($AlpineIsoPath) {
     Write-Host "Jangan pindahkan $(Split-Path $AlpineIsoPath -Leaf) selama lab dipakai (RTR-01 memakainya dari $(Split-Path $AlpineIsoPath))." -ForegroundColor Yellow

@@ -52,7 +52,7 @@
     Yang sudah ada dan lengkap dipakai lagi, tidak diunduh/diekstrak ulang.
 
     ALAT UJI, BUKAN JALUR TUTORIAL. docs/membangun-lab.md membangun lab tahap demi tahap dengan skrip di
-    scripts/00-preparation ... 06-chaos-tests; versi lamanya di old/old-scripts. Folder ini berdiri sendiri: tidak memanggil skrip tutorial; logika yang
+    scripts/00-preparation ... 06-chaos-tests; versi lamanya di old/scripts. Folder ini berdiri sendiri: tidak memanggil skrip tutorial; logika yang
     sama disalin (Setup-LabHost.ps1, SQL-MaxMemory.ps1, vm-app-01-setup.sh, hv_set_ifconfig, rtr-01-install.sh)
     dan setiap salinan menyebut kembarannya. Jika salah satu berubah, samakan yang lain secara manual.
     Bedanya dengan jalur tutorial:

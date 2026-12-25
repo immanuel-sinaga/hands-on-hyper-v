@@ -12,7 +12,7 @@
 # Langkah kecil yang mudah terlewat: Hyper-V mengirim IP failover ke dalam VM lewat KVP, tetapi Alpine
 # tidak punya penerimanya. hv_kvp_daemon memanggil skrip bernama hv_set_ifconfig dari folder yang
 # ditanam saat build; skrip ini mencari folder itu di dalam binary dan memasang hv_set_ifconfig di sana.
-# WAJIB diuji sebelum merekam: old-scripts/07-replica (Test Failover) harus melaporkan IP 10.20.20.100.
+# WAJIB diuji sebelum merekam: old/scripts/07-replica (Test Failover) harus melaporkan IP 10.20.20.100.
 #
 # Cara kerja:
 #   0. PEMERIKSAAN dulu: root, Alpine terinstal ke disk, eth0 ada, hv_set_ifconfig ada di folder yang
@@ -30,7 +30,7 @@
 # Sesudahnya  : di RTR-01: sh rtr-01-temp-internet.sh off; lepas ISO dari VM-APP-01;
 #               uji dari DC-01: http://10.10.10.100
 # Pemulihan   : salinan lama ada di /etc/network/interfaces.sebelum-vm-app-01-setup (jika file ditulis ulang)
-# Salinan     : SALINAN dari old-scripts/05-cluster/vm-app-01-setup.sh untuk Build-Lab.ps1. Samakan jika salah satu berubah.
+# Salinan     : SALINAN dari old/scripts/05-cluster/vm-app-01-setup.sh untuk Build-Lab.ps1. Samakan jika salah satu berubah.
 # ============================================================================================
 set -u
 

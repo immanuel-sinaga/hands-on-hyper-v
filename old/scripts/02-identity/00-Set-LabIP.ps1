@@ -22,7 +22,7 @@
     Skrip tidak pernah menimpa nilai yang diketik orang.
 
     Host Hyper-V (HV-NODE-01, HV-NODE-02, HV-DRC-01): IP dipasang di vNIC SET, bukan di adapter fisik.
-    Skrip ini dipanggil oleh old-scripts/03-hyperv-hosts/01-Setup-HyperVHost.ps1; tidak perlu dijalankan sendiri.
+    Skrip ini dipanggil oleh old/scripts/03-hyperv-hosts/01-Setup-HyperVHost.ps1; tidak perlu dijalankan sendiri.
 
     Cara manual seperti di video (Scene 3.1, DC-01):
       ncpa.cpl > adapter > Properties > IPv4: 10.10.10.10 / 255.255.255.0, gateway 10.10.10.1, DNS 127.0.0.1;
@@ -91,7 +91,7 @@ if (-not $Plan.ContainsKey($NewName)) {
     # --- adapter
     if ($p.SetHost -and $InterfaceAlias -ne $SetAlias) {
         Add-Problem "Adapter untuk $NewName" $(if ($InterfaceAlias) { $InterfaceAlias } else { '(tidak disebut)' }) $SetAlias `
-            'host Hyper-V mendapat IP di vNIC SET: jalankan old-scripts/03-hyperv-hosts/01-Setup-HyperVHost.ps1 (skrip itu memanggil skrip ini)'
+            'host Hyper-V mendapat IP di vNIC SET: jalankan old/scripts/03-hyperv-hosts/01-Setup-HyperVHost.ps1 (skrip itu memanggil skrip ini)'
     }
     $adapter = $null
     if ($InterfaceAlias) {
