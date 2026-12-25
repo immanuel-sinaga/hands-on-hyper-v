@@ -615,7 +615,7 @@ foreach ($vm in $vms) {
     Get-VMNetworkAdapter -VMName $name | Remove-VMNetworkAdapter
     Set-VMProcessor -VMName $name -Count $vm.Cpu
     # Laptop dimatikan: VM ikut di-shut down, bukan disimpan (saved state tidak dianjurkan untuk domain controller).
-    # Laptop menyala lagi: VM tidak menyala sendiri, karena urutannya penting (lihat README).
+    # Laptop menyala lagi: VM tidak menyala sendiri, karena urutannya penting (lihat docs/membangun-lab.md).
     Set-VM -Name $name -AutomaticCheckpointsEnabled $false -AutomaticStopAction ShutDown -AutomaticStartAction Nothing
 
     if ($vm.RamMode -eq 'Static') {

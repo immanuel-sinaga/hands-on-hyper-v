@@ -42,7 +42,7 @@
 .EXAMPLE
     # PowerShell sebagai Administrator
     cd C:\ISO                                       # folder media
-    & 'C:\hands-on-hyper-v\old-scripts\00-laptop\00-Setup-Lab.ps1'
+    & 'C:\hands-on-hyper-v\old\old-scripts\00-laptop\00-Setup-Lab.ps1'
 
 .EXAMPLE
     # Laptop 64 GB: SCVMM-01 boleh memakai hingga 16 GB; VM disimpan di drive lain

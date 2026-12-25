@@ -43,7 +43,7 @@
 .EXAMPLE
     # PowerShell sebagai Administrator
     cd C:\ISO                                       # folder media
-    & 'C:\hands-on-hyper-v\scripts\99-aux\old-scripts\00-laptop\00-Setup-Lab.ps1'
+    & 'C:\hands-on-hyper-v\old\old-scripts\00-laptop\00-Setup-Lab.ps1'
 
 .EXAMPLE
     # Laptop 64 GB: SCVMM-01 boleh memakai hingga 16 GB; VM disimpan di drive lain
@@ -56,7 +56,7 @@
 .NOTES
     Video       : Scene 2.1 (Laptop & VM)
     Jalankan di : laptop (L0), PowerShell sebagai Administrator, dari folder media
-    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (README bagian Kebutuhan)
+    Sebelumnya  : unduh ISO Windows Server 2025 + Alpine virt ke satu folder (docs/membangun-lab.md bagian Kebutuhan)
     Sesudahnya  : nyalakan RTR-01, instal Alpine (setup-alpine), lalu old-scripts/01-router/rtr-01-setup.sh.
                   VM Windows: saat pertama kali menyala, OOBE meminta password Administrator.
     Pemulihan   : skrip berhenti di tengah? Jalankan lagi; yang sudah ada dan sesuai dilewati.
@@ -177,7 +177,7 @@ if ($AlpineIsoPath) {
     $AlpineIsoPath = Find-AlpineIso $MediaPath
     if (-not $AlpineIsoPath) {
         Add-Problem "ISO Alpine di $MediaPath" 'tidak ada' 'alpine-virt-<versi>-x86_64.iso' `
-            'unduh Alpine "Virtual" x86_64 (lihat README) ke folder media, jangan ganti namanya'
+            'unduh Alpine "Virtual" x86_64 (lihat docs/membangun-lab.md) ke folder media, jangan ganti namanya'
     }
 }
 if ($AlpineIsoPath -and (Test-Path $AlpineIsoPath -PathType Leaf)) { Write-Step "Alpine : $AlpineIsoPath" }
@@ -189,7 +189,7 @@ if ($needGolden) {
             Add-Problem 'ISO Windows (-WindowsIsoPath)' $WindowsIsoPath 'file ISO yang ada' 'periksa path dan nama file'
         } else {
             $why = Test-WindowsIso $WindowsIsoPath
-            if ($why) { Add-Problem 'ISO Windows (-WindowsIsoPath)' (Split-Path $WindowsIsoPath -Leaf) 'ISO Windows Server 2025 Evaluation' "file ini $why; unduh ulang ISO dari Evaluation Center (lihat README)" }
+            if ($why) { Add-Problem 'ISO Windows (-WindowsIsoPath)' (Split-Path $WindowsIsoPath -Leaf) 'ISO Windows Server 2025 Evaluation' "file ini $why; unduh ulang ISO dari Evaluation Center (lihat docs/membangun-lab.md)" }
         }
     } elseif (Test-Path $MediaPath -PathType Container) {
         # ISO lain di folder media (Alpine & SQL Server dilewati) diperiksa satu per satu.
@@ -204,7 +204,7 @@ if ($needGolden) {
         if (-not $WindowsIsoPath) {
             $found = if ($rejected) { $rejected -join '; ' } else { 'tidak ada ISO Windows' }
             Add-Problem "ISO Windows Server 2025 di $MediaPath" $found 'ISO Windows Server 2025 Evaluation (berisi Standard Desktop Experience)' `
-                'unduh ISO dari Evaluation Center (lihat README) ke folder media, atau beri -WindowsIsoPath <file>'
+                'unduh ISO dari Evaluation Center (lihat docs/membangun-lab.md) ke folder media, atau beri -WindowsIsoPath <file>'
         }
     }
     if ($WindowsIsoPath -and -not ($Problems | Where-Object { $_ -like '*ISO Windows*' })) { Write-Step "Windows: $WindowsIsoPath" }

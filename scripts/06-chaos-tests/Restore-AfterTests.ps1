@@ -247,7 +247,7 @@ while ($true) {
         $x = Get-VMReplication -VMName $vm -ErrorAction SilentlyContinue
         if ($x) { [pscustomobject]@{ State = "$($x.State)"; Health = "$($x.Health)" } }
     } -ArgumentList $AppVM
-    if (-not $r) { throw "$AppVM di $owner tidak direplikasi. Aktifkan lagi seperti di video (Enable Replication ke $Drc.vdc.lab)." }
+    if (-not $r) { throw "$AppVM di $owner tidak direplikasi. Aktifkan lagi seperti di docs/membangun-lab.md (Enable Replication ke $Drc.vdc.lab)." }
     $now = "$($r.State), $($r.Health)"
     if ($now -ne $last) { Write-Step $now; $last = $now }
     if ($r.State -eq 'Replicating' -and $r.Health -eq 'Normal') { break }
