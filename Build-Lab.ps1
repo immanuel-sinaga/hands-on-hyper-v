@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Membangun lab "Hands-on Hyper-V" di satu laptop: dua situs, tujuh VM, Failover Cluster, SCVMM, dan Hyper-V Replica.
+    Membangun lab "Hands-on Hyper-V" di satu laptop: dua site, tujuh VM, Failover Cluster, SCVMM, dan Hyper-V Replica.
 
 .DESCRIPTION
     Simpan file ini di folder yang sama dengan unduhan, lalu jalankan. Script membuka menu:
@@ -752,7 +752,7 @@ function Test-AppWeb { try { (Invoke-WebRequest $AppUrl -UseBasicParsing -Timeou
 # Dijalankan di dalam RTR-01 dan VM-APP-01; diambil dari laptop lewat server file di atas.
 $RtrInstall = @'
 #!/bin/sh
-# Instal Alpine ke disk RTR-01 tanpa tanya-jawab, sebagai router antar situs.
+# Instal Alpine ke disk RTR-01 tanpa tanya-jawab, sebagai router antar-site.
 # Dipanggil dari konsol RTR-01 (live ISO) oleh Build-Lab.ps1 fase 2, SETELAH NIC Site A diberi 10.10.10.1/24.
 # Butuh internet lewat NAT sementara di laptop (10.10.10.254).
 #
@@ -1398,7 +1398,7 @@ do {
 } until ($ok -or (Get-Date) -gt $deadline)
 if ($ok) { 'KONEKSI-OK' } else { $last }
 '@).Replace('__MIN__', "$($p.Wait)").Replace('__TO__', $p.To)) -join ' '
-        Add-CheckResult "$($p.From) -> $($p.To)" $(if ($o -notmatch 'KONEKSI-OK') { if ($o.Trim()) { $o.Trim() } else { 'tidak ada jawaban' } }) 'terhubung' 'selesaikan dulu baris GAGAL di atas; lalu cek ping antar situs dan nama itu dengan nslookup'
+        Add-CheckResult "$($p.From) -> $($p.To)" $(if ($o -notmatch 'KONEKSI-OK') { if ($o.Trim()) { $o.Trim() } else { 'tidak ada jawaban' } }) 'terhubung' 'selesaikan dulu baris GAGAL di atas; lalu cek ping antar-site dan nama itu dengan nslookup'
     }
 
     # ================================================================= 4. REPLIKASI
@@ -1906,7 +1906,7 @@ function Show-Menu {
 
         $line = '  ' + '=' * 66
         Write-Host "`n$line" -ForegroundColor Cyan
-        Write-Host '   HANDS-ON HYPER-V   Satu laptop, dua situs, tujuh VM' -ForegroundColor Cyan
+        Write-Host '   HANDS-ON HYPER-V   Satu laptop, dua site, tujuh VM' -ForegroundColor Cyan
         Write-Host $line -ForegroundColor Cyan
         if (-not $ready) {
             Write-Host '   Hyper-V  : belum aktif. Turn Windows features on or off > Hyper-V > restart' -ForegroundColor Yellow

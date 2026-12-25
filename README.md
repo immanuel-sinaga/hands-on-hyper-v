@@ -1,6 +1,6 @@
 # Hands-on Hyper-V
 
-Panduan membangun lab dari video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi Data Center?": dua situs, tujuh VM, Failover
+Panduan membangun lab dari video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi Data Center?": dua site, tujuh VM, Failover
 Cluster, SCVMM, dan Hyper-V Replica di satu laptop. Semuanya dikerjakan satu script, `Build-Lab.ps1`.
 
 > **Hanya untuk belajar.** Jangan pakai konfigurasi ini di produksi, dan pakai password khusus lab.
@@ -50,7 +50,7 @@ Baris pertama mengunduh script, cukup sekali. Baris kedua membuka menunya. Repo 
 
 ```text
   ==================================================================
-   HANDS-ON HYPER-V   Satu laptop, dua situs, tujuh VM
+   HANDS-ON HYPER-V   Satu laptop, dua site, tujuh VM
   ==================================================================
    Lab      : belum dibangun
    Unduhan  : 6 dari 6 ada di C:\ISO
@@ -81,7 +81,7 @@ fase terakhir.
 | Fase | Yang dibangun |
 |---|---|
 | 1–2 | Image Windows, dua virtual switch, tujuh VM, dan router |
-| 3–4 | Active Directory `vdc.lab` di kedua situs |
+| 3–4 | Active Directory `vdc.lab` di kedua site |
 | 5 | Hyper-V dan SET di tiga server, lalu semua server masuk domain |
 | 6–7 | Disk bersama (iSCSI) dan Failover Cluster |
 | 8–10 | SQL Server dan SCVMM |
@@ -93,9 +93,9 @@ fase terakhir.
 Buka <http://10.10.10.100> di browser laptop: halaman VM-APP-01 harus tampil. Untuk masuk ke server, buka Hyper-V Manager >
 klik dua kali VM-nya, lalu login sebagai `VDC\Administrator` dengan password lab.
 
-| VM | Situs | Tugas | vCPU | RAM | IP |
+| VM | Site | Tugas | vCPU | RAM | IP |
 |---|---|---|---|---|---|
-| RTR-01 | A dan B | Router antar situs | 1 | 256 MB | 10.10.10.1, 10.20.20.1 |
+| RTR-01 | A dan B | Router antar-site | 1 | 256 MB | 10.10.10.1, 10.20.20.1 |
 | DC-01 | A | Domain, DNS, disk bersama | 2 | 2 GB | 10.10.10.10 |
 | HV-NODE-01 | A | Server Hyper-V, cluster `CLU-SITEA` | 4 | 3 GB | 10.10.10.21 |
 | HV-NODE-02 | A | Server Hyper-V, cluster `CLU-SITEA` | 4 | 3 GB | 10.10.10.22 |
