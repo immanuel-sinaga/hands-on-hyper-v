@@ -1833,6 +1833,8 @@ function Write-MenuItem($Key, $Text, $Note, [bool]$On = $true) {
 function Start-MenuAction([string[]]$Options) {
     $exe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     & $exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @Options
+    # Tombol yang tertekan selama proses berjalan dibuang, supaya tidak dianggap pilihan menu.
+    try { $Host.UI.RawUI.FlushInputBuffer() } catch { Write-Verbose 'Jendela ini tidak punya antrean tombol.' }
     $null = Read-Host "`nTekan Enter untuk kembali ke menu"
 }
 function Show-Downloads {
@@ -1888,6 +1890,10 @@ function Show-TestMenu {
 }
 function Show-Menu {
     $chosen = 'C:\HyperV-Lab'
+    # Folder lab yang dipilih dicatat di samping script. Sebelum ada VM, hanya catatan ini yang tahu tempatnya.
+    $note = Join-Path $PSScriptRoot 'lab-folder.txt'
+    $last = if (Test-Path $note) { "$(Get-Content $note -TotalCount 1)".Trim() }
+    if ($last -and (Test-Path "$last\lab-state.json")) { $chosen = $last }
     while ($true) {
         $ready = Test-HyperVReady
         $found = if ($ready) { Find-LabPath }
@@ -1895,6 +1901,7 @@ function Show-Menu {
         $StateFile = Join-Path $lab 'lab-state.json'
         $done  = if ($found) { [int](Read-State).Done } else { 0 }
         $built = $done -ge 13
+        $begun = -not $found -and (Test-Path $StateFile)
         $files = @(Get-DownloadList); $n = @($files | Where-Object Ok).Count
 
         $line = '  ' + '=' * 66
@@ -1908,12 +1915,14 @@ function Show-Menu {
             Write-Host "   Lab      : sudah jadi, $on dari 7 VM menyala" -ForegroundColor $(if ($on -eq 7) { 'Green' } else { 'Yellow' })
         } elseif ($found) {
             Write-Host "   Lab      : belum selesai, $done dari 13 fase sudah jadi" -ForegroundColor Yellow
+        } elseif ($begun) { Write-Host '   Lab      : belum selesai, berhenti sebelum VM dibuat' -ForegroundColor Yellow
         } else { Write-Host '   Lab      : belum dibangun' -ForegroundColor Yellow }
-        if ($found) { Write-Host "   Folder   : $lab" }
+        if ($found -or $begun) { Write-Host "   Folder   : $lab" }
         if (-not $built) { Write-Host "   Unduhan  : $n dari 6 ada di $PSScriptRoot" -ForegroundColor $(if ($n -eq 6) { 'Green' } else { 'Yellow' }) }
         Write-Host ''
         if ($built)     { Write-MenuItem 1 'Nyalakan lab'          'juga memulihkan lab setelah uji' }
         elseif ($found) { Write-MenuItem 1 'Lanjutkan pembangunan' "mulai dari fase $($done + 1)" }
+        elseif ($begun) { Write-MenuItem 1 'Lanjutkan pembangunan' 'mulai dari fase 1' }
         else            { Write-MenuItem 1 'Bangun lab'            'laptop dan unduhan diperiksa dulu' }
         $later = if ($built) { '' } else { ' (setelah lab jadi)' }
         Write-MenuItem 2 'Unduhan'             'daftar file dan halaman unduhannya'
@@ -1930,7 +1939,10 @@ function Show-Menu {
         }
         switch ($pick) {
             '1' {
-                if (-not $found) { $chosen = Read-LabFolder $chosen }
+                if (-not $found) {
+                    $chosen = Read-LabFolder $chosen
+                    try { Set-Content $note $chosen -Encoding UTF8 } catch { Write-Warning "Folder lab tidak tercatat: $($_.Exception.Message)" }
+                }
                 Start-MenuAction $(if ($found) { , '-Build' } else { '-Build', '-LabPath', $chosen })
             }
             '2' { Show-Downloads }
