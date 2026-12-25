@@ -10,15 +10,16 @@ Ikuti langkah 1 sampai 5 berurutan. Bagian sesudahnya hanya dibuka saat perlu.
 ## 1. Siapkan laptop
 
 - RAM 32 GB, dan CPU minimal 8 thread dengan virtualisasi (VT-x atau AMD-V) aktif di BIOS.
-- SSD dengan 80 GB kosong, setelah semua unduhan selesai.
+- SSD dengan 80 GB kosong setelah semua unduhan selesai.
 - Minimal Windows 11 Pro dengan Hyper-V aktif: *Turn Windows features on or off* > centang **Hyper-V** > restart.
 - Belum ada NAT lain, misalnya dari Docker. Cek di PowerShell Administrator dengan `Get-NetNat`: tidak ada hasil berarti
   aman.
-- Selama script berjalan: internet dan listrik tersambung, *Sleep* dimatikan.
+- Internet selama script berjalan. Listrik tersambung dan *Sleep* dimatikan selama lab dibangun dan dipakai.
 
 ## 2. Unduh enam file
 
-Simpan semuanya di satu folder, di luar OneDrive. Tidak perlu SCVMM? Cukup unduh dua file pertama.
+Simpan semuanya di satu folder, di luar OneDrive. Isi formulir jika halaman Microsoft memintanya.
+Tidak perlu SCVMM? Cukup unduh dua file pertama.
 
 | Unduhan | Yang diambil |
 |---|---|
@@ -36,8 +37,8 @@ Ketiganya boleh di drive mana saja.
 | Folder | Isi | Contoh |
 |---|---|---|
 | **Media** | Semua unduhan dari langkah 2. Script menambahkan beberapa GB di sini. Jangan dipindah sampai lab selesai dibangun. | `C:\ISO` |
-| **Repo** | Isi repo ini: *Code > Download ZIP* lalu ekstrak. Pilih folder yang langsung berisi `scripts`. | `C:\hands-on-hyper-v` |
-| **Lab** | Semua VM dan disknya. Dibuat oleh script. | `C:\HyperV-Lab` |
+| **Repo** | Isi repo ini: *Code > Download ZIP* lalu ekstrak. Pilih folder yang langsung berisi `scripts`, bukan `old`. | `C:\hands-on-hyper-v` |
+| **Lab** | Semua VM dan disknya. Dibuat oleh script; drive-nya butuh 80 GB kosong. | `C:\HyperV-Lab` |
 
 ## 4. Bangun lab
 
@@ -103,6 +104,7 @@ Berlaku juga jika laptop restart.
 2. Buka lagi Windows PowerShell sebagai Administrator dan ulangi 4.1.
 3. Ulangi perintah 4.2 dengan password yang sama. Tambahkan nomor fase terakhir yang tampil di akhir baris terakhir,
    misalnya `-LabPath $Lab -StartPhase 6`. Jika pesannya menyebut nomor lain, ikuti pesannya.
+   VM yang mati dinyalakan lagi oleh script.
 
 **Pengecualian: fase 11, setelah VM-APP-01 terinstal.** Pakai `-StartPhase 12`, setelah <http://10.10.10.100> terbuka di
 laptop. Jika laptop restart, [nyalakan dulu semua VM](#mematikan-dan-menyalakan-lab).
