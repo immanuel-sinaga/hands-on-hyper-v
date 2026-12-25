@@ -11,6 +11,7 @@
       3  Jalankan uji.
       4  Periksa Hyper-V Replica.
       5  Hapus lab.
+      6  Matikan lab dengan urutan yang aman, sebelum laptop dimatikan.
     Tanpa menu: pakai salah satu parameter di bawah.
 
     Laptop: RAM 32 GB, CPU 8 thread dengan virtualisasi aktif di BIOS, SSD 80 GB kosong, Windows 11 Pro + Hyper-V.
@@ -47,6 +48,8 @@
       1 kabel jaringan putus (SET)   2 Live Migration   3 server mati mendadak   4 Site A padam
 .PARAMETER Remove
     Menghapus seluruh lab setelah Anda mengetik HAPUS. Unduhan tidak disentuh. TIDAK BISA DIBATALKAN.
+.PARAMETER Stop
+    Mematikan semua VM lab dengan urutan yang aman. Menyalakannya lagi: -Build.
 .PARAMETER LabPath
     Tempat VM dan disknya. Default C:\HyperV-Lab. Hanya perlu disebut saat pertama kali.
 .PARAMETER MediaPath
@@ -80,6 +83,7 @@ param(
     [switch]$Check,
     [string]$Test,
     [switch]$Remove,
+    [switch]$Stop,
     [string]$LabPath,
     [switch]$SkipSCVMM,
     [ValidateRange(0, 13)] [int]$StartPhase = 0,
@@ -1802,6 +1806,60 @@ function Show-Next {
     Write-Host "  Membuka menu ini lagi    : $me"
 }
 
+# ================================================================= MATIKAN LAB
+# Urutan: VM di dalam server Hyper-V, cluster, server Hyper-V + SCVMM, domain controller, router.
+# DC-01 menyimpan disk cluster, jadi baru dimatikan setelah kedua node mati. Tidak ada VM yang dimatikan paksa.
+function Get-StillOn([string[]]$Names) {
+    @($Names | Where-Object { $v = Get-VM -Name $_ -ErrorAction SilentlyContinue; $v -and "$($v.State)" -notin 'Off', 'Saved' })
+}
+function Stop-LabVM([string[]]$Names, [int]$Minutes, [string]$Hint) {
+    foreach ($n in Get-StillOn $Names) { Write-Step "$n dimatikan..."; Stop-VM -Name $n -Force -AsJob | Out-Null }
+    $deadline = (Get-Date).AddMinutes($Minutes)
+    while ((Get-StillOn $Names) -and (Get-Date) -lt $deadline) { Start-Sleep 5 }
+    $left = Get-StillOn $Names
+    if ($left) { throw "masih menyala setelah $Minutes menit: $($left -join ', '). $Hint" }
+}
+# Login domain; server yang belum masuk domain (lab belum selesai) memakai Administrator lokal.
+function Get-GuestLogin([string]$VMName) {
+    foreach ($c in $DomainCred, [pscredential]::new('.\Administrator', $DomainCred.Password)) {
+        try { $null = Invoke-Command -VMName $VMName -Credential $c -ErrorAction Stop -ScriptBlock { $true }; return $c }
+        catch { $last = $_.Exception.Message }
+    }
+    throw "tidak bisa login ke $VMName ($last). $again"
+}
+function Stop-Lab {
+    $again = 'VM lainnya dibiarkan menyala. Tunggu beberapa menit, lalu pilih menu 6 lagi (bukan menu 1).'
+    $hosts = @($Nodes) + $Drc
+
+    Write-Host "`n[1/3] VM di dalam server Hyper-V" -ForegroundColor Cyan
+    foreach ($n in Get-StillOn $hosts) {
+        $script:Step = "mematikan VM di dalam $n"
+        Invoke-Command -VMName $n -Credential (Get-GuestLogin $n) -ErrorAction Stop -ScriptBlock {
+            if (-not (Get-Command Get-VM -ErrorAction SilentlyContinue)) { return }
+            foreach ($vm in @(Get-VM | Where-Object State -eq 'Running')) {
+                try { Stop-VM -Name $vm.Name -Force -ErrorAction Stop; "$($vm.Name) mati." }
+                catch { Save-VM -Name $vm.Name -ErrorAction Stop; "$($vm.Name) disimpan (Saved)." }
+            }
+        } | ForEach-Object { Write-Step "${n}: $_" }
+    }
+
+    Write-Host "`n[2/3] Cluster" -ForegroundColor Cyan
+    foreach ($n in Get-StillOn $Nodes[1], $Nodes[0]) {
+        $script:Step = "menghentikan cluster di $n"
+        Invoke-Command -VMName $n -Credential (Get-GuestLogin $n) -ErrorAction Stop -ScriptBlock {
+            $s = Get-Service -Name ClusSvc -ErrorAction SilentlyContinue
+            if ($s -and "$($s.Status)" -ne 'Stopped') { Stop-Service -Name ClusSvc -Force -ErrorAction Stop; 'layanan cluster berhenti.' }
+        } | ForEach-Object { Write-Step "${n}: $_" }
+    }
+
+    Write-Host "`n[3/3] VM lab" -ForegroundColor Cyan
+    $script:Step = 'mematikan VM lab'
+    Stop-LabVM ($hosts + $VmmVM) 15 $again
+    Stop-LabVM ('DC-01', 'DC-02') 10 $again
+    Stop-LabVM 'RTR-01' 3 'Buka konsolnya di Hyper-V Manager, login sebagai root, lalu ketik: poweroff'
+    Write-Host "`nLab sudah mati. Laptop boleh dimatikan. Menyalakannya lagi: menu 1." -ForegroundColor Green
+}
+
 # ================================================================= MENU
 # Folder lab dari VM yang sudah ada; kosong jika belum ada lab.
 function Find-LabPath {
@@ -1901,6 +1959,7 @@ function Show-Menu {
         $StateFile = Join-Path $lab 'lab-state.json'
         $done  = if ($found) { [int](Read-State).Done } else { 0 }
         $built = $done -ge 13
+        $on    = if ($found) { @(Get-StillOn (@('RTR-01') + $WindowsVMs)).Count } else { 0 }
         $begun = -not $found -and (Test-Path $StateFile)
         $files = @(Get-DownloadList); $n = @($files | Where-Object Ok).Count
 
@@ -1911,7 +1970,6 @@ function Show-Menu {
         if (-not $ready) {
             Write-Host '   Hyper-V  : belum aktif. Turn Windows features on or off > Hyper-V > restart' -ForegroundColor Yellow
         } elseif ($built) {
-            $on = @(@('RTR-01') + $WindowsVMs | Where-Object { "$((Get-VM -Name $_ -ErrorAction SilentlyContinue).State)" -eq 'Running' }).Count
             Write-Host "   Lab      : sudah jadi, $on dari 7 VM menyala" -ForegroundColor $(if ($on -eq 7) { 'Green' } else { 'Yellow' })
         } elseif ($found) {
             Write-Host "   Lab      : belum selesai, $done dari 13 fase sudah jadi" -ForegroundColor Yellow
@@ -1929,12 +1987,14 @@ function Show-Menu {
         Write-MenuItem 3 'Uji ketahanan lab'   "kabel putus, server mati, Site A padam$later" $built
         Write-MenuItem 4 'Periksa replika'     "salinan VM di Site B$later" $built
         Write-MenuItem 5 'Hapus lab'           'tidak bisa dibatalkan'
+        Write-MenuItem 6 'Matikan lab'         "sebelum mematikan laptop$(if (-not $on) { ' (tidak ada VM yang menyala)' })" ([bool]$on)
         Write-MenuItem 0 'Keluar'              ''
 
         while ($true) {
             $pick = "$(Read-Host "`n  Pilih nomor, lalu Enter")".Trim()
-            if ($pick -notin '0', '1', '2', '3', '4', '5') { Write-Host '  Ketik salah satu angka di atas.' -ForegroundColor Yellow }
+            if ($pick -notin '0', '1', '2', '3', '4', '5', '6') { Write-Host '  Ketik salah satu angka di atas.' -ForegroundColor Yellow }
             elseif ($pick -in '3', '4' -and -not $built) { Write-Host '  Lab belum jadi. Pilih 1 dulu.' -ForegroundColor Yellow }
+            elseif ($pick -eq '6' -and -not $on) { Write-Host '  Tidak ada VM lab yang menyala.' -ForegroundColor Yellow }
             else { break }
         }
         switch ($pick) {
@@ -1949,6 +2009,7 @@ function Show-Menu {
             '3' { Show-TestMenu }
             '4' { Start-MenuAction '-Check' }
             '5' { Start-MenuAction '-Remove', '-LabPath', $lab }
+            '6' { Start-MenuAction '-Stop' }
             '0' { return }
         }
     }
@@ -1982,6 +2043,13 @@ if ($Remove) { Remove-Lab; exit 0 }
 
 $script:State = Read-State
 if (-not $HaveLab) { $script:State.Done = 0 }
+if ($Stop) {
+    $script:Step = 'mematikan lab'
+    if (-not (Get-StillOn (@('RTR-01') + $WindowsVMs))) { Write-Host 'Tidak ada VM lab yang menyala.'; exit 0 }
+    $DomainCred = [pscredential]::new("$NetBios\Administrator", (Get-LabPassword))
+    Stop-Lab
+    exit 0
+}
 if ($SkipSCVMM) { $script:State.SkipSCVMM = $true }
 
 if ($Check -or $Test) {

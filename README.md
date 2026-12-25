@@ -60,6 +60,7 @@ Baris pertama mengunduh script, cukup sekali. Baris kedua membuka menunya. Repo 
    [3]  Uji ketahanan lab           kabel putus, server mati, Site A padam (setelah lab jadi)
    [4]  Periksa replika             salinan VM di Site B (setelah lab jadi)
    [5]  Hapus lab                   tidak bisa dibatalkan
+   [6]  Matikan lab                 sebelum mematikan laptop (tidak ada VM yang menyala)
    [0]  Keluar
 
   Pilih nomor, lalu Enter:
@@ -125,10 +126,14 @@ setelah Uji 4: failover jadi tidak bisa dibatalkan.
 | 3 | Menjalankan satu uji atau keempatnya, lalu memulihkan lab |
 | 4 | Memeriksa Hyper-V Replica, tanpa mengubah lab |
 | 5 | Menghapus lab, setelah Anda mengetik `HAPUS`. **Tidak bisa dibatalkan.** Unduhan tidak disentuh. |
+| 6 | Mematikan lab dengan urutan yang aman |
 
 ## Mematikan dan menyalakan lab
 
-**Mematikan**
+**Mematikan:** pilih menu **6** dan tunggu sampai muncul "Lab sudah mati", baru matikan laptop. Kalau script berhenti di
+tengah, pilih menu **6** lagi.
+
+Cara manualnya:
 
 1. HV-NODE-01: Failover Cluster Manager > klik kanan **CLU-SITEA** > *More Actions* > *Shut Down Cluster*.
 2. Hyper-V Manager laptop, *Shut Down*: HV-NODE-01, HV-NODE-02, HV-DRC-01, SCVMM-01.
