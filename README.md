@@ -100,8 +100,10 @@ Login di semua VM Windows memakai `VDC\Administrator` dan password lab. Lalu per
 2. Buka lagi Windows PowerShell sebagai Administrator dan ulangi langkah 4a.
 3. Jalankan perintah 4b yang sama dengan password yang sama. Di akhir baris terakhir, tulis nomor fase terakhir
    yang tampil, misalnya `-LabPath $Lab -StartPhase 6`. Jika pesannya menyebut nomor lain, ikuti pesannya.
+4. Berhenti di fase 11 setelah VM-APP-01 terinstal? Pakai `-StartPhase 12`, bukan 11, setelah <http://10.10.10.100>
+   terbuka di laptop. Jika laptop restart, nyalakan dulu semua VM ([urutannya](#mematikan-dan-menyalakan-lab)).
 
-VM yang mati dinyalakan lagi oleh script.
+Di fase lain, VM yang mati dinyalakan lagi oleh script.
 
 ## Yang dikerjakan script
 
