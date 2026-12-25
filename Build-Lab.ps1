@@ -4,11 +4,14 @@
     Membangun lab "Hands-on Hyper-V" di satu laptop: dua situs, tujuh VM, Failover Cluster, SCVMM, dan Hyper-V Replica.
 
 .DESCRIPTION
-    Satu file, satu perintah. Simpan file ini di folder yang sama dengan unduhan (lihat README), lalu jalankan.
-    Perintah yang sama dipakai untuk semuanya:
-      - belum ada lab     : memeriksa laptop dan unduhan, meminta password satu kali, lalu membangun lab;
-      - berhenti di tengah: melanjutkan dari fase terakhir;
-      - lab sudah jadi    : menyalakan semua VM dan memulihkan lab (juga setelah Uji 3 dan Uji 4).
+    Simpan file ini di folder yang sama dengan unduhan, lalu jalankan. Script membuka menu:
+      1  Bangun lab. Berhenti di tengah: melanjutkan dari fase terakhir. Lab sudah jadi: menyalakan semua VM
+         dan memulihkan lab (juga setelah Uji 3 dan Uji 4).
+      2  Periksa unduhan, dan buka halaman unduhannya.
+      3  Jalankan uji.
+      4  Periksa Hyper-V Replica.
+      5  Hapus lab.
+    Tanpa menu: pakai salah satu parameter di bawah.
 
     Laptop: RAM 32 GB, CPU 8 thread dengan virtualisasi aktif di BIOS, SSD 80 GB kosong, Windows 11 Pro + Hyper-V.
 
@@ -35,6 +38,8 @@
      13  Bersih-bersih dan pemeriksaan
     Fase 8-10 dilewati jika lab dibangun tanpa SCVMM.
 
+.PARAMETER Build
+    Menu 1 tanpa membuka menu: membangun, melanjutkan, atau menyalakan lab.
 .PARAMETER Check
     Memeriksa Hyper-V Replica di kedua arah, lalu Test Failover. Tidak mengubah lab.
 .PARAMETER Test
@@ -54,7 +59,7 @@
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File C:\ISO\Build-Lab.ps1
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File C:\ISO\Build-Lab.ps1 -LabPath D:\HyperV-Lab
+    powershell -ExecutionPolicy Bypass -File C:\ISO\Build-Lab.ps1 -Build -LabPath D:\HyperV-Lab
 
 .NOTES
     Hanya untuk belajar. Satu password dipakai untuk semua akun lab. Di laptop, password disimpan terenkripsi
@@ -71,6 +76,7 @@
       d. Shut Down VM-APP-01 di HV-DRC-01, lalu Planned Failover ke Site A.
 #>
 param(
+    [switch]$Build,
     [switch]$Check,
     [string]$Test,
     [switch]$Remove,
@@ -84,7 +90,7 @@ $ErrorActionPreference = 'Stop'
 $script:Step = 'persiapan'
 trap {
     Write-Host "`n[BERHENTI] $script:Step`: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '           Perbaiki penyebabnya, lalu jalankan perintah yang sama lagi. Yang sudah selesai dilewati.' -ForegroundColor Yellow
+    Write-Host '           Perbaiki penyebabnya, lalu ulangi dari menu. Yang sudah selesai dilewati.' -ForegroundColor Yellow
     exit 1
 }
 
@@ -114,7 +120,7 @@ $HvHosts = @(
 )
 
 # ================================================================= ALAT BANTU
-function Write-Phase($n, $text) { $script:Step = "Fase $n"; Write-Host "`n=== Fase $n dari 13 - $text ===" -ForegroundColor Cyan }
+function Write-Phase($n, $text) { $script:Step = "Fase $n"; Write-Host "`n[$('#' * ($n - 1))>$('.' * (13 - $n))] Fase $n dari 13: $text" -ForegroundColor Cyan }
 function Write-Step($text)      { Write-Host "  > $text" -ForegroundColor Gray }
 
 $script:Problems = [System.Collections.Generic.List[string]]::new()
@@ -125,7 +131,7 @@ function Stop-IfProblems {
     if ($script:Problems.Count -eq 0) { return }
     Write-Host ''
     $script:Problems | ForEach-Object { Write-Host $_ -ForegroundColor Red }
-    Write-Host "`nTidak ada yang diubah. Perbaiki $($script:Problems.Count) masalah di atas, lalu jalankan perintah yang sama lagi." -ForegroundColor Yellow
+    Write-Host "`nTidak ada yang diubah. Perbaiki $($script:Problems.Count) masalah di atas, lalu ulangi dari menu." -ForegroundColor Yellow
     exit 1
 }
 
@@ -202,7 +208,7 @@ function Wait-VMReady {
         }
         Start-Sleep -Seconds 15
     }
-    throw "$VMName belum siap setelah $TimeoutMin menit. Lihat layarnya: Hyper-V Manager > $VMName > Connect. Masih menyiapkan Windows: tunggu, lalu jalankan perintah yang sama lagi. Sudah di layar login: password berbeda dengan saat VM dibuat. (Pesan terakhir: $last)"
+    throw "$VMName belum siap setelah $TimeoutMin menit. Lihat layarnya: Hyper-V Manager > $VMName > Connect. Masih menyiapkan Windows: tunggu, lalu ulangi dari menu. Sudah di layar login: password berbeda dengan saat VM dibuat. (Pesan terakhir: $last)"
 }
 
 function Invoke-VM {
@@ -1296,8 +1302,8 @@ function Test-LabReplica {
     Write-Host 'Menghubungi server...' -ForegroundColor Cyan
     foreach ($n in @('RTR-01', 'DC-01', 'DC-02') + $HvHosts) {
         $vm = Get-VM -Name $n -ErrorAction SilentlyContinue
-        if (-not $vm) { Add-Problem "VM $n" 'tidak ada' 'ada' 'jalankan Build-Lab.ps1' }
-        elseif ("$($vm.State)" -ne 'Running') { Add-Problem "VM $n" "$($vm.State)" 'Running' 'jalankan Build-Lab.ps1 tanpa pilihan: semua VM dinyalakan' }
+        if (-not $vm) { Add-Problem "VM $n" 'tidak ada' 'ada' 'pilih menu 1' }
+        elseif ("$($vm.State)" -ne 'Running') { Add-Problem "VM $n" "$($vm.State)" 'Running' 'pilih menu 1: semua VM dinyalakan' }
     }
     Stop-IfProblems
 
@@ -1469,7 +1475,7 @@ if ($ok) { 'KONEKSI-OK' } else { $last }
     }
 
     if ($script:Failed) {
-        Write-Host "`n$($script:Failed.Count) pemeriksaan GAGAL: $($script:Failed -join ', '). Perbaiki, lalu jalankan script ini lagi." -ForegroundColor Red
+        Write-Host "`n$($script:Failed.Count) pemeriksaan GAGAL: $($script:Failed -join ', '). Perbaiki, lalu ulangi dari menu." -ForegroundColor Red
         exit 1
     }
     Write-Host "`nReplika siap: Site A -> Site B berjalan, dan arah baliknya terhubung." -ForegroundColor Green
@@ -1489,7 +1495,7 @@ function Repair-Lab {
     $script:Step = 'menyalakan VM lab'; $TimeoutMin = 25
     $SwitchA = 'vSW-SiteA'
     foreach ($n in @('RTR-01') + $WindowsVMs) {
-        if (-not (Get-VM -Name $n -ErrorAction SilentlyContinue)) { Add-Problem "VM $n" 'tidak ada' 'ada' 'lab tidak lengkap: hapus dengan -Remove, lalu bangun lagi' }
+        if (-not (Get-VM -Name $n -ErrorAction SilentlyContinue)) { Add-Problem "VM $n" 'tidak ada' 'ada' 'lab tidak lengkap: hapus lewat menu 5, lalu bangun lagi' }
     }
     Stop-IfProblems
     # Site A dinyalakan belakangan: failover yang belum dikunci harus dibatalkan dulu, supaya tidak ada dua VM-APP-01.
@@ -1499,7 +1505,7 @@ function Repair-Lab {
     try { Wait-VMTest $Drc -Minutes 15 }
     catch {
         Add-Problem $Drc 'tidak bisa login lewat PowerShell Direct' "$NetBios\Administrator dengan password lab" `
-            'tunggu sampai VM selesai boot, lalu jalankan perintah yang sama lagi'
+            'tunggu sampai VM selesai boot, lalu ulangi dari menu'
     }
     Stop-IfProblems
 
@@ -1693,7 +1699,7 @@ function Start-LabTest([string]$List) {
         Write-Step 'IP laptop 10.10.10.254 ditambahkan (pengamat Uji 1-3).'
     }
     foreach ($v in 'RTR-01', 'DC-01', 'DC-02', 'SCVMM-01', 'HV-DRC-01' + $Nodes) {
-        if ((Get-VM -Name $v).State -ne 'Running') { throw "$v mati. Jalankan Build-Lab.ps1 tanpa pilihan dulu: semua VM dinyalakan." }
+        if ((Get-VM -Name $v).State -ne 'Running') { throw "$v mati. Pilih menu 1 dulu: semua VM dinyalakan." }
     }
     # Sisa Test Failover dari -Check (VM 'VM-APP-01 - Test') di HV-DRC-01: hentikan dulu.
     $leftover = Invoke-VM 'HV-DRC-01' $DomainCred { @(Get-VM | Where-Object Name -like 'VM-APP-01*Test*').Name }
@@ -1793,13 +1799,151 @@ function Show-Next {
     $me = "powershell -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     Write-Host "`n  Halaman VM-APP-01        : $AppUrl (buka di browser laptop)"
     Write-Host "  Login di VM Windows      : $NetBios\Administrator, password lab"
-    Write-Host "  Menyalakan lab lagi      : $me"
-    Write-Host "  Memeriksa replika        : $me -Check"
-    Write-Host "  Menjalankan keempat uji  : $me -Test 1,2,3,4"
-    Write-Host "  Menghapus lab            : $me -Remove"
+    Write-Host "  Membuka menu ini lagi    : $me"
+}
+
+# ================================================================= MENU
+# Folder lab dari VM yang sudah ada; kosong jika belum ada lab.
+function Find-LabPath {
+    $d = Get-VM -Name 'DC-01' -ErrorAction SilentlyContinue | Get-VMHardDiskDrive | Select-Object -First 1 -ExpandProperty Path
+    if ($d) { Split-Path (Split-Path $d -Parent) -Parent }
+}
+function Test-HyperVReady {
+    $svc = Get-Service -Name vmms -ErrorAction SilentlyContinue
+    [bool]((Get-Module -ListAvailable -Name Hyper-V) -and $svc -and $svc.Status -eq 'Running')
+}
+# Enam unduhan. Di sini hanya dicek ada atau tidak; isi dan versinya diperiksa saat lab dibangun.
+function Get-DownloadList {
+    $adk = 'https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install'
+    $iso = @(Get-ChildItem -Path $PSScriptRoot -Filter '*.iso' -File | Where-Object { $_.Name -notlike 'alpine*' -and $_.Name -notlike 'SQLServer*' })
+    $has = { param($f) [bool]@(Get-ChildItem -Path $PSScriptRoot -Filter $f -File).Count }
+    [pscustomobject]@{ Name = 'Windows Server 2025';       Take = 'ISO, English';                       Ok = [bool]$iso.Count;               Url = 'https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025' }
+    [pscustomobject]@{ Name = 'Alpine Linux Virtual';      Take = 'ISO, langsung terunduh';             Ok = [bool](Find-AlpineIso $PSScriptRoot); Url = 'https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.4-x86_64.iso' }
+    [pscustomobject]@{ Name = 'SQL Server 2022';           Take = 'installer > Download Media > ISO';   Ok = (& $has 'SQLServer2022*.iso');  Url = 'https://www.microsoft.com/en-us/evalcenter/download-sql-server-2022' }
+    [pscustomobject]@{ Name = 'SCVMM 2025';                Take = '.zip, jangan diekstrak';             Ok = (& $has 'SCVMM*.zip');          Url = 'https://www.microsoft.com/en-us/evalcenter/download-system-center-2025' }
+    [pscustomobject]@{ Name = 'Windows ADK 10.1.26100';    Take = 'adksetup.exe, bukan 10.1.28000';     Ok = (& $has 'adksetup.exe');        Url = $adk }
+    [pscustomobject]@{ Name = 'WinPE add-on 10.1.26100';   Take = 'adkwinpesetup.exe, halaman sama';    Ok = (& $has 'adkwinpesetup.exe');   Url = $adk }
+}
+function Write-MenuItem($Key, $Text, $Note, [bool]$On = $true) {
+    Write-Host "   [$Key]  " -NoNewline -ForegroundColor $(if ($On) { 'Cyan' } else { 'DarkGray' })
+    Write-Host ('{0,-28}' -f $Text) -NoNewline -ForegroundColor $(if ($On) { 'White' } else { 'DarkGray' })
+    Write-Host $Note -ForegroundColor DarkGray
+}
+# Setiap menu berjalan sebagai proses sendiri di jendela yang sama: kalau berhenti karena masalah, menu tetap ada.
+function Start-MenuAction([string[]]$Options) {
+    $exe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    & $exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @Options
+    $null = Read-Host "`nTekan Enter untuk kembali ke menu"
+}
+function Show-Downloads {
+    while ($true) {
+        $list = @(Get-DownloadList)
+        Write-Host "`n  UNDUHAN" -ForegroundColor Cyan
+        Write-Host "  Simpan semuanya di $PSScriptRoot. Jangan ganti nama filenya.`n"
+        for ($i = 0; $i -lt $list.Count; $i++) {
+            $d = $list[$i]
+            Write-Host "   [$($i + 1)]  " -NoNewline -ForegroundColor Cyan
+            Write-Host $(if ($d.Ok) { 'ada    ' } else { 'belum  ' }) -NoNewline -ForegroundColor $(if ($d.Ok) { 'Green' } else { 'Yellow' })
+            Write-Host ('{0,-26}' -f $d.Name) -NoNewline
+            Write-Host $d.Take -ForegroundColor DarkGray
+        }
+        Write-Host "`n  Tanpa SCVMM, cukup nomor 1 dan 2."
+        $c = "$(Read-Host '  Ketik nomor untuk membuka halamannya, atau Enter untuk kembali')".Trim()
+        if (-not $c) { return }
+        if ($c -match '^[1-6]$') {
+            $url = $list[[int]$c - 1].Url
+            Write-Host "  $url"
+            try { Start-Process $url } catch { Write-Host '  Browser tidak terbuka: salin alamat di atas.' -ForegroundColor Yellow }
+        } else { Write-Host '  Ketik angka 1 sampai 6.' -ForegroundColor Yellow }
+    }
+}
+function Read-LabFolder([string]$Default) {
+    Write-Host "`n  Folder untuk semua VM. Drive-nya harus punya 80 GB kosong."
+    while ($true) {
+        $p = "$(Read-Host "  Ketik folder lain, atau Enter untuk $Default")".Trim().Trim('"').TrimEnd('\')
+        if (-not $p) { return $Default }
+        if ($p -match '^[A-Za-z]:$') { $p = "$p\HyperV-Lab" }
+        if ($p -match '^[A-Za-z]:\\[^<>:"|?*]+$') {
+            if (Test-Path $p.Substring(0, 3)) { return $p }
+            Write-Host "  Drive $($p.Substring(0, 2)) tidak ada di laptop ini." -ForegroundColor Yellow; continue
+        }
+        Write-Host '  Tulis lengkap dengan drive-nya, misalnya D:\HyperV-Lab' -ForegroundColor Yellow
+    }
+}
+function Show-TestMenu {
+    Write-Host "`n  UJI" -ForegroundColor Cyan
+    Write-Host "  Uji dijalankan otomatis, lalu hasilnya LULUS atau GAGAL. Lab dipulihkan sesudahnya.`n"
+    Write-MenuItem 1 'Kabel jaringan putus'   'SET: koneksi pindah ke kabel kedua'
+    Write-MenuItem 2 'Live Migration'         'VM pindah server tanpa mati'
+    Write-MenuItem 3 'Server mati mendadak'   'cluster menyalakan VM di server lain'
+    Write-MenuItem 4 'Site A padam'           'salinan VM dinyalakan di Site B'
+    Write-MenuItem 5 'Semuanya, berurutan'    ''
+    while ($true) {
+        $c = "$(Read-Host "`n  Pilih 1-5, atau Enter untuk kembali")".Trim()
+        if (-not $c) { return }
+        if ($c -match '^[1-4]$') { Start-MenuAction '-Test', $c; return }
+        if ($c -eq '5') { Start-MenuAction '-Test', '1,2,3,4'; return }
+        Write-Host '  Ketik angka 1 sampai 5.' -ForegroundColor Yellow
+    }
+}
+function Show-Menu {
+    $chosen = 'C:\HyperV-Lab'
+    while ($true) {
+        $ready = Test-HyperVReady
+        $found = if ($ready) { Find-LabPath }
+        $lab   = if ($found) { $found } else { $chosen }
+        $StateFile = Join-Path $lab 'lab-state.json'
+        $done  = if ($found) { [int](Read-State).Done } else { 0 }
+        $built = $done -ge 13
+        $files = @(Get-DownloadList); $n = @($files | Where-Object Ok).Count
+
+        $line = '  ' + '=' * 66
+        Write-Host "`n$line" -ForegroundColor Cyan
+        Write-Host '   HANDS-ON HYPER-V   Satu laptop, dua situs, tujuh VM' -ForegroundColor Cyan
+        Write-Host $line -ForegroundColor Cyan
+        if (-not $ready) {
+            Write-Host '   Hyper-V  : belum aktif. Turn Windows features on or off > Hyper-V > restart' -ForegroundColor Yellow
+        } elseif ($built) {
+            $on = @(@('RTR-01') + $WindowsVMs | Where-Object { "$((Get-VM -Name $_ -ErrorAction SilentlyContinue).State)" -eq 'Running' }).Count
+            Write-Host "   Lab      : sudah jadi, $on dari 7 VM menyala" -ForegroundColor $(if ($on -eq 7) { 'Green' } else { 'Yellow' })
+        } elseif ($found) {
+            Write-Host "   Lab      : belum selesai, $done dari 13 fase sudah jadi" -ForegroundColor Yellow
+        } else { Write-Host '   Lab      : belum dibangun' -ForegroundColor Yellow }
+        if ($found) { Write-Host "   Folder   : $lab" }
+        if (-not $built) { Write-Host "   Unduhan  : $n dari 6 ada di $PSScriptRoot" -ForegroundColor $(if ($n -eq 6) { 'Green' } else { 'Yellow' }) }
+        Write-Host ''
+        if ($built)     { Write-MenuItem 1 'Nyalakan lab'          'juga memulihkan lab setelah uji' }
+        elseif ($found) { Write-MenuItem 1 'Lanjutkan pembangunan' "mulai dari fase $($done + 1)" }
+        else            { Write-MenuItem 1 'Bangun lab'            'laptop dan unduhan diperiksa dulu' }
+        $later = if ($built) { '' } else { ' (setelah lab jadi)' }
+        Write-MenuItem 2 'Unduhan'             'daftar file dan halaman unduhannya'
+        Write-MenuItem 3 'Uji ketahanan lab'   "kabel putus, server mati, Site A padam$later" $built
+        Write-MenuItem 4 'Periksa replika'     "salinan VM di Site B$later" $built
+        Write-MenuItem 5 'Hapus lab'           'tidak bisa dibatalkan'
+        Write-MenuItem 0 'Keluar'              ''
+
+        while ($true) {
+            $pick = "$(Read-Host "`n  Pilih nomor, lalu Enter")".Trim()
+            if ($pick -notin '0', '1', '2', '3', '4', '5') { Write-Host '  Ketik salah satu angka di atas.' -ForegroundColor Yellow }
+            elseif ($pick -in '3', '4' -and -not $built) { Write-Host '  Lab belum jadi. Pilih 1 dulu.' -ForegroundColor Yellow }
+            else { break }
+        }
+        switch ($pick) {
+            '1' {
+                if (-not $found) { $chosen = Read-LabFolder $chosen }
+                Start-MenuAction $(if ($found) { , '-Build' } else { '-Build', '-LabPath', $chosen })
+            }
+            '2' { Show-Downloads }
+            '3' { Show-TestMenu }
+            '4' { Start-MenuAction '-Check' }
+            '5' { Start-MenuAction '-Remove', '-LabPath', $lab }
+            '0' { return }
+        }
+    }
 }
 
 # ================================================================= MULAI
+if (-not $PSBoundParameters.Count) { $script:Step = 'menu'; Show-Menu; exit 0 }
 Write-Host 'Pemeriksaan awal...' -ForegroundColor Cyan
 Enable-LongRun
 
@@ -1829,7 +1973,7 @@ if (-not $HaveLab) { $script:State.Done = 0 }
 if ($SkipSCVMM) { $script:State.SkipSCVMM = $true }
 
 if ($Check -or $Test) {
-    if ($script:State.Done -lt 13) { throw 'lab belum selesai dibangun. Jalankan Build-Lab.ps1 tanpa pilihan dulu.' }
+    if ($script:State.Done -lt 13) { throw 'lab belum selesai dibangun. Pilih menu 1 dulu.' }
     $sec = Get-LabPassword
     $Pw  = [Net.NetworkCredential]::new('', $sec).Password
     $DomainCred = [pscredential]::new("$NetBios\Administrator", $sec)
@@ -1890,11 +2034,11 @@ if ($otherNat) {
 $root = [System.IO.Path]::GetPathRoot($LabPath)
 $psd  = if ($root) { Get-PSDrive -Name $root.TrimEnd(':\') -ErrorAction SilentlyContinue }
 if (-not $psd) {
-    Add-Problem 'Drive untuk -LabPath' $LabPath 'drive yang ada di laptop (mis. C:\HyperV-Lab)' 'beri -LabPath di drive yang ada'
+    Add-Problem 'Drive untuk folder lab' $LabPath 'drive yang ada di laptop (mis. C:\HyperV-Lab)' 'isi folder di drive yang ada'
 } else {
     $freeGB = [math]::Round($psd.Free / 1GB)
     if ($needGolden -and $freeGB -lt 80) {
-        Add-Problem "Ruang kosong di $root" "$freeGB GB" 'min. 80 GB' 'kosongkan drive ini, atau pakai drive lain dengan -LabPath D:\HyperV-Lab'
+        Add-Problem "Ruang kosong di $root" "$freeGB GB" 'min. 80 GB' 'kosongkan drive ini, atau pilih menu 1 lagi dan isi folder di drive lain, mis. D:\HyperV-Lab'
     } elseif ($freeGB -lt 20) {
         Write-Warning "Ruang kosong di ${root}: hanya $freeGB GB. Differencing disk akan membesar saat VM dipakai."
     }
@@ -2094,7 +2238,7 @@ $LocalCred  = [pscredential]::new('.\Administrator', $sec)
 $DomainCred = [pscredential]::new("$NetBios\Administrator", $sec)
 $script:State.Password = ConvertFrom-SecureString $sec   # terenkripsi (DPAPI) untuk akun Windows ini
 Save-State
-Write-Host "`nPembangunan dimulai. Biarkan jendela ini terbuka. Jika berhenti, jalankan perintah yang sama lagi." -ForegroundColor Green
+Write-Host "`nPembangunan dimulai. Biarkan jendela ini terbuka. Jika berhenti, buka script lagi dan pilih menu 1." -ForegroundColor Green
 
 # ================================================================= UNDUHAN SCVMM: EKSTRAK DAN UNDUH LENGKAP
 # adksetup.exe dan adkwinpesetup.exe hanya pengunduh; isinya diunduh di laptop karena VM lab tidak punya internet.
@@ -2167,7 +2311,7 @@ if ($Phase -gt 2) {
 
 # ================================================================= FASE 1
 if ($Phase -le 1) {
-    Write-Phase 1 'Golden Image, switch, tujuh VM'
+    Write-Phase 1 'image Windows, dua switch, tujuh VM'
     if ($needGolden) {
         Write-Step 'membuat Golden Image langsung dari ISO (Expand-WindowsImage)...'
         New-Item (Split-Path $GoldenVhdPath) -ItemType Directory -Force | Out-Null
@@ -2309,7 +2453,7 @@ if ($Phase -le 1) {
 
 # ================================================================= FASE 2
 if ($Phase -le 2) {
-    Write-Phase 2 'Router RTR-01'
+    Write-Phase 2 'router RTR-01'
     Enable-LabInternet
     $rtrDvd = Get-VMDvdDrive -VMName 'RTR-01' | Where-Object Path | Select-Object -First 1
     if ($rtrDvd) {
@@ -2348,7 +2492,7 @@ if ($Phase -le 2) {
 
 # ================================================================= FASE 3
 if ($Phase -le 3) {
-    Write-Phase 3 'DC-01: forest vdc.lab'
+    Write-Phase 3 'DC-01, domain vdc.lab'
     Start-VM -Name 'DC-01'
     if (Test-VMIsDC 'DC-01') {
         Write-Step 'DC-01 sudah menjadi domain controller vdc.lab, promosi dilewati.'
@@ -2376,7 +2520,7 @@ if ($Phase -le 3) {
 
 # ================================================================= FASE 4
 if ($Phase -le 4) {
-    Write-Phase 4 'Sites & akun; DC-02'
+    Write-Phase 4 'dua site dan DC-02'
     if ($Phase -eq 4) {   # DC-01 mungkin baru dinyalakan; layanan AD menjawab beberapa saat setelah login bisa
         Write-Step 'menunggu layanan AD siap...'
         Invoke-VM 'DC-01' $DomainCred { for ($i = 0; $i -lt 60; $i++) { try { Get-ADDomain | Out-Null; return } catch { Start-Sleep 10 } }; throw 'AD belum siap.' }
@@ -2437,7 +2581,7 @@ if ($Phase -le 4) {
 
 # ================================================================= FASE 5
 if ($Phase -le 5) {
-    Write-Phase 5 'Host Hyper-V, SET, join domain; SCVMM-01'
+    Write-Phase 5 'Hyper-V dan SET di tiga server, masuk domain'
     foreach ($h in $HvHosts) {
         $n = $h.Name
         Start-VM -Name $n -ErrorAction SilentlyContinue
@@ -2509,7 +2653,7 @@ if ($Phase -le 6) {
 
 # ================================================================= FASE 6
 if ($Phase -le 6) {
-    Write-Phase 6 'iSCSI Target + initiator'
+    Write-Phase 6 'disk bersama (iSCSI)'
     Invoke-VM 'DC-01' $DomainCred {
         $ErrorActionPreference = 'Stop'
         Install-WindowsFeature FS-iSCSITarget-Server -IncludeManagementTools | Out-Null
@@ -2548,7 +2692,7 @@ if ($Phase -le 6) {
 
 # ================================================================= FASE 7
 if ($Phase -le 7) {
-    Write-Phase 7 'Cluster CLU-SITEA'
+    Write-Phase 7 'Failover Cluster CLU-SITEA'
     foreach ($h in $HvHosts) { Confirm-HostNetwork $h }
     Invoke-VM 'HV-NODE-01' $DomainCred {
         Get-Disk | Where-Object { $_.BusType -eq 'iSCSI' -and $_.PartitionStyle -eq 'RAW' } | ForEach-Object {
@@ -2597,7 +2741,7 @@ Get-ClusterSharedVolume | Format-Table Name, State, OwnerNode
 
 # ================================================================= FASE 8
 if ($WithSCVMM -and $Phase -le 8) {
-    Write-Phase 8 'SCVMM-01: media instalasi, ADK + WinPE, SQL Server 2022'
+    Write-Phase 8 'ADK, WinPE, dan SQL Server di SCVMM-01'
     $sqlIsoName = Split-Path $SqlIsoPath -Leaf
     $ramGB      = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
     $sqlMaxMB   = if ($ramGB -ge 48) { 4096 } else { 2048 }   # 32 GB -> 2048, 64 GB -> 4096
@@ -2712,7 +2856,7 @@ else {
 
 # ================================================================= FASE 9
 if ($WithSCVMM -and $Phase -le 9) {
-    Write-Phase 9 'SCVMM 2025 (akun layanan VDC\svc-vmm, DKM VMMDKM)'
+    Write-Phase 9 'SCVMM 2025'
     $G = Get-GuestMediaDrive
     $ini = @"
 [OPTIONS]
@@ -2764,7 +2908,7 @@ if ($svc.State -ne 'Running') { throw 'SCVMMService tidak Running.' }
 
 # ================================================================= FASE 10
 if ($WithSCVMM -and $Phase -le 10) {
-    Write-Phase 10 'CLU-SITEA + HV-DRC-01 ke VMM (sebelum ada VM di cluster)'
+    Write-Phase 10 'menambahkan server Hyper-V ke SCVMM'
     if (Invoke-VM 'HV-NODE-01' $DomainCred { [bool](Get-ClusterGroup -Name 'VM-APP-01' -ErrorAction SilentlyContinue) }) {
         Write-Warning 'VM-APP-01 sudah ada di cluster; urutan "VMM sebelum workload" tidak berlaku pada run ini (daftar MPIO tetap mencegah).'
     }
@@ -2831,7 +2975,7 @@ else { Add-SCVMHost -ComputerName 'HV-DRC-01.vdc.lab' -VMHostGroup $hgB -Credent
 
 # ================================================================= FASE 11
 if ($Phase -le 11) {
-    Write-Phase 11 'VM-APP-01 di cluster'
+    Write-Phase 11 'VM-APP-01 di dalam cluster'
     $app = Get-AppVm
     if (-not (Test-Installed $app)) {
         Confirm-CsvWritable
@@ -2987,7 +3131,7 @@ if (-not $ok) { "terakhir: $last" }
 
 # ================================================================= FASE 13
 if ($Phase -le 13) {
-    Write-Phase 13 'Bersih-bersih + ringkasan'
+    Write-Phase 13 'pemeriksaan akhir'
     Remove-NetNat -Name 'LabTempNat' -Confirm:$false -ErrorAction SilentlyContinue
     Remove-Item $WebDir -Recurse -Force -ErrorAction SilentlyContinue
     if (Test-Path "$MediaVhd.ok") { Remove-Item $MediaVhd, "$MediaVhd.ok" -Force -ErrorAction SilentlyContinue }   # sudah dilepas di fase 9

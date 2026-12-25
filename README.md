@@ -35,8 +35,7 @@ Tidak perlu SCVMM? Cukup dua file pertama, lalu ketik `y` saat script bertanya.
 | `C:\ISO` | Keenam unduhan dan `Build-Lab.ps1`. Sisakan 6 GB kosong lagi untuk hasil ekstrak dan unduhan script. Jangan dipindah sampai lab selesai dibangun. |
 | `C:\HyperV-Lab` | Semua VM dan disknya. Dibuat oleh script. |
 
-Boleh di tempat lain: ganti `C:\ISO` di perintah bawah, dan tambahkan `-LabPath D:\HyperV-Lab` saat pertama kali
-menjalankan script.
+Boleh di tempat lain: ganti `C:\ISO` di perintah bawah. Folder lab ditanyakan script sebelum membangun.
 
 ## 4. Jalankan script
 
@@ -47,16 +46,37 @@ irm https://raw.githubusercontent.com/immanuel-sinaga/hands-on-hyper-v/main/Buil
 powershell -ExecutionPolicy Bypass -File C:\ISO\Build-Lab.ps1
 ```
 
-Baris pertama mengunduh script, baris kedua menjalankannya. Repo ini tidak perlu di-clone.
+Baris pertama mengunduh script, cukup sekali. Baris kedua membuka menunya. Repo ini tidak perlu di-clone.
 
-1. **Script memeriksa laptop dan unduhan.** Ada yang kurang? Script berhenti, dan menampilkan cara memperbaikinya.
-2. **Buat password lab** saat diminta: minimal 8 karakter, berisi 3 dari huruf besar, huruf kecil, angka, dan simbol,
-   tanpa tanda kutip ganda (`"`).
-3. **Tunggu sampai muncul "Lab selesai".** Prosesnya lama; biarkan jendelanya terbuka.
+```text
+  ==================================================================
+   HANDS-ON HYPER-V   Satu laptop, dua situs, tujuh VM
+  ==================================================================
+   Lab      : belum dibangun
+   Unduhan  : 6 dari 6 ada di C:\ISO
+
+   [1]  Bangun lab                  laptop dan unduhan diperiksa dulu
+   [2]  Unduhan                     daftar file dan halaman unduhannya
+   [3]  Uji ketahanan lab           kabel putus, server mati, Site A padam (setelah lab jadi)
+   [4]  Periksa replika             salinan VM di Site B (setelah lab jadi)
+   [5]  Hapus lab                   tidak bisa dibatalkan
+   [0]  Keluar
+
+  Pilih nomor, lalu Enter:
+```
+
+Ketik **1**, lalu Enter:
+
+1. **Pilih folder lab.** Tekan Enter untuk `C:\HyperV-Lab`, atau ketik folder lain, misalnya `D:\HyperV-Lab`.
+2. **Script memeriksa laptop dan unduhan.** Ada yang kurang? Script berhenti, dan menampilkan cara memperbaikinya.
+3. **Buat password lab:** minimal 8 karakter, berisi 3 dari huruf besar, huruf kecil, angka, dan simbol, tanpa tanda kutip
+   ganda (`"`).
+4. **Tunggu sampai muncul "Lab selesai".** Prosesnya lama; biarkan jendelanya terbuka.
 
 Script mengetik sendiri di konsol RTR-01 dan VM-APP-01. Kalau gagal, script menampilkan tiga baris untuk Anda ketik.
 
-**Berhenti di tengah, atau laptop restart?** Jalankan lagi baris kedua. Script melanjutkan dari fase terakhir.
+**Berhenti di tengah, atau laptop restart?** Buka menunya lagi dengan baris kedua, lalu pilih **1**. Script melanjutkan dari
+fase terakhir.
 
 | Fase | Yang dibangun |
 |---|---|
@@ -84,7 +104,7 @@ klik dua kali VM-nya, lalu login sebagai `VDC\Administrator` dengan password lab
 | SCVMM-01 | B | Konsol SCVMM | 4 | 4–8 GB | 10.20.20.40 |
 | VM-APP-01 | di dalam cluster | Aplikasi web yang diuji | 1 | 256 MB | 10.10.10.100, di Site B 10.20.20.100 |
 
-**Coba empat ujinya**, berurutan:
+**Coba empat ujinya**, berurutan. Menu **3** menjalankannya otomatis; ini cara manualnya:
 
 | Uji | Caranya | Hasilnya |
 |---|---|---|
@@ -93,19 +113,18 @@ klik dua kali VM-nya, lalu login sebagai `VDC\Administrator` dengan password lab
 | 3. Server mati | Laptop: *Turn Off* server tempat VM-APP-01 berjalan | Cluster menunggu 4 menit, lalu VM menyala di server lain |
 | 4. Site A padam | Laptop: RTR-01 > *Settings* > SiteA > *Not connected*, lalu *Turn Off* DC-01 dan kedua HV-NODE. HV-DRC-01: VM-APP-01 > *Replication* > *Failover*, lalu *Start* kalau VM masih mati. | Dari SCVMM-01, <http://10.20.20.100> terbuka |
 
-Setelah Uji 3 dan setelah Uji 4, jalankan `Build-Lab.ps1` lagi untuk memulihkan lab. Jangan pilih *Remove Recovery Points*
+Setelah Uji 3 dan setelah Uji 4, pilih menu **1** untuk memulihkan lab. Jangan pilih *Remove Recovery Points*
 setelah Uji 4: failover jadi tidak bisa dibatalkan.
 
-## Perintah lain
+## Isi menu
 
-Semuanya memakai baris kedua di langkah 4, dengan tambahan di belakangnya.
-
-| Tambahan | Gunanya |
+| Menu | Gunanya |
 |---|---|
-| (tanpa tambahan) | Melanjutkan pembangunan, menyalakan lab, atau memulihkannya setelah uji |
-| `-Check` | Memeriksa Hyper-V Replica, tanpa mengubah lab |
-| `-Test 1,2,3,4` | Menjalankan keempat uji otomatis, lalu memulihkan lab |
-| `-Remove` | Menghapus lab. **Tidak bisa dibatalkan.** Unduhan tidak disentuh. |
+| 1 | Membangun lab, atau melanjutkannya. Setelah jadi: menyalakan semua VM dan memulihkan lab setelah uji. |
+| 2 | Melihat unduhan yang sudah ada dan yang belum, dan membuka halaman unduhannya |
+| 3 | Menjalankan satu uji atau keempatnya, lalu memulihkan lab |
+| 4 | Memeriksa Hyper-V Replica, tanpa mengubah lab |
+| 5 | Menghapus lab, setelah Anda mengetik `HAPUS`. **Tidak bisa dibatalkan.** Unduhan tidak disentuh. |
 
 ## Mematikan dan menyalakan lab
 
@@ -115,13 +134,13 @@ Semuanya memakai baris kedua di langkah 4, dengan tambahan di belakangnya.
 2. Hyper-V Manager laptop, *Shut Down*: HV-NODE-01, HV-NODE-02, HV-DRC-01, SCVMM-01.
 3. Setelah semuanya mati: DC-01, DC-02, lalu RTR-01.
 
-**Menyalakan:** jalankan `Build-Lab.ps1` lagi. Semua VM dinyalakan dalam urutan yang benar.
+**Menyalakan:** buka menunya dengan baris kedua di langkah 4, lalu pilih **1**. Semua VM dinyalakan dalam urutan yang benar.
 
 ## Jika ada masalah
 
 | Gejala | Yang dilakukan |
 |---|---|
-| `[GAGAL]` atau `[BERHENTI]` | Ikuti petunjuk di layar, lalu jalankan baris kedua lagi. |
+| `[GAGAL]` atau `[BERHENTI]` | Ikuti petunjuk di layar, lalu pilih menu yang sama lagi. |
 | `[GAGAL] NAT di laptop` | Docker atau lab lain memakai NAT, dan Windows hanya mendukung satu. Hapus dengan perintah yang ditampilkan. |
 | *credential is invalid* | VM masih menyiapkan Windows: tunggu. |
-| Lab lambat, atau koneksi antar VM putus | Laptop sempat *Sleep*? Matikan *Sleep*, lalu jalankan baris kedua lagi. |
+| Lab lambat, atau koneksi antar VM putus | Laptop sempat *Sleep*? Matikan *Sleep*, lalu pilih menu 1. |
