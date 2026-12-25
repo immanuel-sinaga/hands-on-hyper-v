@@ -122,6 +122,6 @@ Semuanya memakai baris kedua di langkah 4, dengan tambahan di belakangnya.
 | Gejala | Yang dilakukan |
 |---|---|
 | `[GAGAL]` atau `[BERHENTI]` | Ikuti petunjuk di layar, lalu jalankan baris kedua lagi. |
-| *Sudah ada NAT lain* | Docker atau lab lain memakai NAT, dan Windows hanya mendukung satu. Hapus dengan perintah yang ditampilkan. |
+| `[GAGAL] NAT di laptop` | Docker atau lab lain memakai NAT, dan Windows hanya mendukung satu. Hapus dengan perintah yang ditampilkan. |
 | *credential is invalid* | VM masih menyiapkan Windows: tunggu. |
 | Lab lambat, atau koneksi antar VM putus | Laptop sempat *Sleep*? Matikan *Sleep*, lalu jalankan baris kedua lagi. |
