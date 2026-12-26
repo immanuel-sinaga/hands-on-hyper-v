@@ -1,6 +1,6 @@
 # Hands-on Hyper-V
 
-Panduan membangun lab dari video "Hands-on Hyper-V: Bisakah Satu Laptop Jadi Data Center?": dua site, tujuh VM, Failover
+Panduan membangun lab dari video "Hands-on Hyper-V: Bangun Virtual Data Center di Laptop!": dua site, tujuh VM, Failover
 Cluster, SCVMM, dan Hyper-V Replica di satu laptop. Semuanya dikerjakan satu script, `Build-Lab.ps1`.
 
 > **Hanya untuk belajar.** Jangan pakai konfigurasi ini di produksi, dan pakai password khusus lab.
